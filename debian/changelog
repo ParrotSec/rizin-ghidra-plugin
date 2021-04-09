@@ -1,3 +1,12 @@
+rizin-ghidra-plugin (0.2.0-parrot2) rolling-testing; urgency=medium
+
+  * Remove ninja from depends
+  * Complete the build rules for rizin 0.2.0
+  * Solve the lib not found problem of cutter
+  * Update the authors in copyright
+
+ -- Nong Hoang Tu <dmknght@parrotsec.org>  Sat, 10 Apr 2021 00:55:41 +0700
+
 rizin-ghidra-plugin (0.2.0-parrot1) rolling-testing; urgency=medium
 
   * Change target url to release version with sub module

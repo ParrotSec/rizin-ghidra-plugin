@@ -17,8 +17,11 @@
 %:
 	dh $@ --buildsystem=cmake -- DESTDIR=build
 override_dh_auto_configure:
-	dh_auto_configure -- -DBUILD_CUTTER_PLUGIN=ON -DCUTTER_SOURCE_DIR=/usr/include/librz-cutter -DCMAKE_INSTALL_PREFIX=/usr/
-
+	dh_auto_configure -- -DBUILD_CUTTER_PLUGIN=ON -DCUTTER_SOURCE_DIR=/usr/include/librz-cutter -DCMAKE_INSTALL_PREFIX=/usr/ -DCMAKE_PREFIX_PATH=/usr
+override_dh_auto_install:
+	dh_auto_install
+	# Create folder of RZ_LIBR_PLUGINS so we can make symlink with postinst
+	mkdir -p debian/rizin-ghidra-plugin/usr/lib/x86_64-linux-gnu/rizin/
 
 # dh_make generated override targets
 # This is example for Cmake (See https://bugs.debian.org/641051 )

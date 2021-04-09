@@ -1,4 +1,4 @@
-rizin-ghidra-plugin (0.2.0-parrot3) rolling-testing; urgency=medium
+rizin-ghidra-plugin (0.2.0-0parrot3) rolling-testing; urgency=medium
 
   * Fix postinst problem when symlink exist
 

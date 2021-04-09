@@ -1,3 +1,13 @@
+rizin-ghidra-plugin (0.2.0-parrot0) rolling-testing; urgency=medium
+
+  * Remove template files
+  * Add first watch file
+  * Fix regex that parses version
+  * Fix regex branch format
+  * New upstream version 0.2.0
+
+ -- Nong Hoang Tu <dmknght@parrotsec.org>  Fri, 09 Apr 2021 17:56:54 +0700
+
 rizin-ghidra-plugin (0.1.1-parrot0) unstable; urgency=medium
 
   * Initial release

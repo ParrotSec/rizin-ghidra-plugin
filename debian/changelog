@@ -1,3 +1,9 @@
+rizin-ghidra-plugin (0.2.0-parrot3) rolling-testing; urgency=medium
+
+  * Fix postinst problem when symlink exist
+
+ -- Nong Hoang Tu <dmknght@parrotsec.org>  Sat, 10 Apr 2021 01:05:54 +0700
+
 rizin-ghidra-plugin (0.2.0-parrot2) rolling-testing; urgency=medium
 
   * Remove ninja from depends

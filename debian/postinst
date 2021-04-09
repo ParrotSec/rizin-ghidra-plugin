@@ -1,0 +1,5 @@
+#!/bin/sh
+
+rizin_version=$(rizin -H | grep RZ_VERSION | cut -d = -f 2)
+
+ln -s /usr/share/rizin/plugins/ /usr/lib/x86_64-linux-gnu/rizin/$rizin_version

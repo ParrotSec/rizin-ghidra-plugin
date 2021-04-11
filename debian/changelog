@@ -1,3 +1,10 @@
+rizin-ghidra-plugin (0.2.0-0parrot4) rolling-testing; urgency=medium
+
+  [ Nong Hoang Tu ]
+  * Fix missing build dependencies.
+
+ -- Lorenzo "Palinuro" Faletra <palinuro@parrotsec.org>  Sun, 11 Apr 2021 23:20:18 +0200
+
 rizin-ghidra-plugin (0.2.0-0parrot3) rolling-testing; urgency=medium
 
   * Fix postinst problem when symlink exist

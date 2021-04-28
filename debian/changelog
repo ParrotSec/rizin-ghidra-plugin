@@ -1,3 +1,9 @@
+rizin-ghidra-plugin (0.2.0-0parrot5) rolling; urgency=medium
+
+  * Rebuild package with newer rizin version.
+
+ -- Lorenzo "Palinuro" Faletra <palinuro@parrotsec.org>  Thu, 29 Apr 2021 00:11:15 +0200
+
 rizin-ghidra-plugin (0.2.0-0parrot4) rolling-testing; urgency=medium
 
   [ Nong Hoang Tu ]

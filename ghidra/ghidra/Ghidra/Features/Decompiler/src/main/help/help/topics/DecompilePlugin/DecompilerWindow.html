@@ -4,7 +4,7 @@
 <title>Decompiler Window</title>
 <link rel="stylesheet" type="text/css" href="../../shared/Frontpage.css">
 <link rel="stylesheet" type="text/css" href="../../shared/languages.css">
-<meta name="generator" content="DocBook XSL Stylesheets V1.78.1">
+<meta name="generator" content="DocBook XSL Stylesheets V1.79.1">
 <link rel="home" href="Decompiler.html" title="Decompiler">
 <link rel="up" href="Decompiler.html" title="Decompiler">
 <link rel="prev" href="DecompilerOptions.html" title="Decompiler Options">
@@ -18,7 +18,7 @@
     function in the Code Browser, then select the
     <span class="guiicon">
       <span class="inlinemediaobject"><img src="images/decompileFunction.gif" width="16" height="16"></span>
-      </span> icon from the tool bar, or the
+      </span> icon from the tool bar, or the
     <span class="bold"><strong>Decompile</strong></span> option from the
     <span class="bold"><strong>Window</strong></span> menu in the tool.
   </p>
@@ -91,7 +91,7 @@
     Initially pushing
     <span class="guiicon">
       <span class="inlinemediaobject"><img src="images/decompileFunction.gif" width="16" height="16"></span>
-      </span> or selecting
+      </span> or selecting
     <span class="bold"><strong>Decompile</strong></span> from the <span class="bold"><strong>Window</strong></span> menu in the tool
     brings up the <span class="emphasis"><em>main</em></span> window.  The main window always displays the function
     at the <span class="emphasis"><em>current address</em></span> within the Code Browser and follows as the user navigates
@@ -153,7 +153,7 @@
     Pressing the
     <span class="guiicon">
       <span class="inlinemediaobject"><img src="images/camera-photo.png" width="16" height="16"></span>
-    </span> icon
+    </span> icon
     in another Decompiler window's toolbar causes a <span class="emphasis"><em>Snapshot</em></span> window
     to be created, which initially shows decompilation of the same function. Multiple
     Snapshot windows can be brought up to show decompilation of different functions
@@ -237,7 +237,7 @@
   <p>
     <span class="guiicon">
       <span class="inlinemediaobject"><img src="images/page_edit.png" width="16" height="16"></span>
-      </span> - button
+      </span> - button
   </p>
   <p>
     Exports the decompiled result of the current function to a file. A file chooser
@@ -262,7 +262,7 @@
   <p>
     <span class="guiicon">
       <span class="inlinemediaobject"><img src="images/camera-photo.png" width="16" height="16"></span>
-      </span> - button
+      </span> - button
   </p>
   <p>
     Creates a new <span class="emphasis"><em>Snapshot</em></span> window.  The <span class="emphasis"><em>Snapshot</em></span> window
@@ -279,7 +279,7 @@
   <p>
     <span class="guiicon">
       <span class="inlinemediaobject"><img src="images/reload3.png" width="16" height="16"></span>
-      </span> - button
+      </span> - button
   </p>
   <p>
     Triggers a re-decompilation of the current function displayed in the window.
@@ -307,7 +307,7 @@
   <p>
     <span class="guiicon">
       <span class="inlinemediaobject"><img src="images/page_white_copy.png" width="16" height="16"></span>
-      </span> - button
+      </span> - button
   </p>
   <p>
     Copies the currently selected text in the decompiler window to the clipboard.
@@ -622,6 +622,69 @@
 
 <div class="sect2">
 <div class="titlepage"><div><div><h3 class="title">
+<a name="ActionConvert"></a>Convert</h3></div></div></div>
+  
+  <p>
+    Change the displayed encoding for the integer or character constant under the cursor.
+  </p>
+  <p>
+    Various encodings are possible.
+    </p>
+<div class="informalexample">
+      <div class="table">
+<a name="convert.htmltable"></a><table width="50%" frame="none" rules="none" id="convert.htmltable">
+        <col width="30%">
+        <col width="70%">
+      <tbody>
+        <tr>
+          <td><span class="bold"><strong>Binary:</strong></span></td>
+          <td>0b01100001</td>
+        </tr>
+         <tr>
+          <td><span class="bold"><strong>Decimal:</strong></span></td>
+          <td>97</td>
+        </tr>
+        <tr>
+          <td><span class="bold"><strong>Hexadecimal:</strong></span></td>
+          <td>0x61</td>
+        </tr>
+        <tr>
+          <td><span class="bold"><strong>Octal:</strong></span></td>
+          <td>0141</td>
+        </tr>
+        <tr>
+          <td><span class="bold"><strong>Char:</strong></span></td>
+          <td>'a'</td>
+        </tr>
+      </tbody>
+      </table>
+</div>
+    </div>
+<p>
+  </p>
+  <p>
+    This command primarily targets a constant token in the Decompiler window, but
+    if there is a <span class="emphasis"><em>scalar</em></span> operand in an instruction that corresponds
+    with the selected constant, the same conversion is also applied to the scalar in the Listing
+    window. This is equivalent to selecting the
+    <a class="ulink" href="help/topics/EquatePlugin/Equates.htm#Convert" target="_top">Convert</a> command from the
+    Listing.  There may not be a scalar operand directly corresponding to the selected constant, in
+    which case the conversion will be applied only in the Decompiler window.
+  </p>
+  <p>
+    The data-type of the selected token is not changed by the action, and it retains its
+    meaning in the decompiler output. This slightly limits the possible conversions as signed
+    values cannot be forced into an unsigned representation, and vice versa.
+  </p>
+  <p>
+    The constant's encoding can be changed by selecting a different <span class="bold"><strong>Convert</strong></span>
+    command, or it can be returned to its <span class="emphasis"><em>default</em></span> encoding by selecting
+    the <a class="xref" href="DecompilerWindow.html#ActionRemoveEquate" title="Remove Convert/Equate">&#8220;Remove Convert/Equate&#8221;</a> command.
+  </p>
+</div>
+
+<div class="sect2">
+<div class="titlepage"><div><div><h3 class="title">
 <a name="ActionCopy"></a>Copy/Copy Special ...</h3></div></div></div>
   
   <p>
@@ -923,6 +986,23 @@
 
 <div class="sect2">
 <div class="titlepage"><div><div><h3 class="title">
+<a name="ActionRemoveEquate"></a>Remove Convert/Equate</h3></div></div></div>
+  
+  <p>
+    Remove the display <span class="emphasis"><em>conversion</em></span> or <span class="emphasis"><em>equate</em></span> from
+    the constant under the cursor.
+  </p>
+  <p>
+    The selected constant must have had either a <a class="xref" href="DecompilerWindow.html#ActionConvert" title="Convert">&#8220;Convert&#8221;</a> or a
+    <a class="xref" href="DecompilerWindow.html#ActionSetEquate" title="Set Equate ...">&#8220;Set Equate ...&#8221;</a> command applied to it.  After applying this command,
+    the conversion is no longer applied, and the selected constant will be displayed
+    using the decompiler's default strategy, which depends on the data-type of the constant and
+    other display settings (See <a class="xref" href="DecompilerOptions.html#DisplayIntegerFormat"><span class="bold"><strong>Integer format</strong></span></a>).
+  </p>
+</div>
+
+<div class="sect2">
+<div class="titlepage"><div><div><h3 class="title">
 <a name="ActionRemoveOverride"></a>Remove Signature Override</h3></div></div></div>
   
   <p>
@@ -968,6 +1048,26 @@
     (including in any Decompiler, Listing, and Functions windows).
   </p>
 </div>
+
+
+<div class="sect2">
+<div class="titlepage"><div><div><h3 class="title">
+<a name="ActionRenameLabel"></a>Rename Label</h3></div></div></div>
+  
+  <p>
+    Rename the label corresponding to the token under the cursor.
+  </p>
+  <p>
+    A label can be renamed by triggering this action while the corresponding label token is
+    under the cursor.   This action brings up the 
+    <a href="help/topics/LabelMgrPlugin/Labels.htm#AddEditDialog">Edit Label Dialog</a>.
+  </p>
+  <p>
+    The change will be immediately visible across all references to the label
+    (including in any Decompiler, Listing, and Functions windows).
+  </p>
+</div>
+
 
 <div class="sect2">
 <div class="titlepage"><div><div><h3 class="title">
@@ -1177,6 +1277,40 @@
     Data-type information applied to parameters using this action is especially impactful
     because it affects decompilation for the function owning the parameter and, additionally,
     any function that calls this owning function.
+  </p>
+</div>
+
+<div class="sect2">
+<div class="titlepage"><div><div><h3 class="title">
+<a name="ActionSetEquate"></a>Set Equate ...</h3></div></div></div>
+  
+  <p>
+    Change the display of the integer or character constant under the cursor to an <span class="emphasis"><em>equate</em></span>
+    string.
+  </p>
+  <p>
+    An equate is a descriptive string associated with a specific constant value, which is managed globally for
+    a Program by the Equate plug-in (See <a class="ulink" href="help/topics/EquatePlugin/Equates.htm" target="_top">Equates</a>).
+  </p>
+  <p>
+    The <span class="bold"><strong>Set Equate</strong></span> command, brings up a dialog listing other equates
+    that have previously been associated with the selected constant.  The user can choose an equate from this list
+    or define a new equate for the constant by typing in the text field at the top of the dialog. Alternately,
+    the text field can be used as a filter to narrow down possibilities prior to selecting from the list. Clicking
+    OK, completes the action, and the selected equate is substituted for its constant.
+  </p>
+  <p>
+    This command primarily targets a constant token in the Decompiler window, but
+    if there is a <span class="emphasis"><em>scalar</em></span> operand in an instruction that corresponds
+    with the selected constant, the same equate is also applied to the scalar in the Listing
+    window. This is equivalent to selecting the
+    <a class="ulink" href="help/topics/EquatePlugin/Equates.htm#Set_Equate" target="_top">Set Equate</a> command from the
+    Listing.  There may not be a scalar operand directly corresponding to the selected constant, in
+    which case the equate will be applied only in the Decompiler window.
+  </p>
+  <p>
+    Once an equate is applied, the constant can be returned to its <span class="emphasis"><em>default</em></span> display
+    by selecting the <a class="xref" href="DecompilerWindow.html#ActionRemoveEquate" title="Remove Convert/Equate">&#8220;Remove Convert/Equate&#8221;</a> command.
   </p>
 </div>
 

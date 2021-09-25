@@ -1,8 +1,0 @@
-#!/bin/sh
-
-rizin_version=$(rizin -H | grep RZ_VERSION | cut -d = -f 2)
-dest="/usr/lib/x86_64-linux-gnu/rizin/$rizin_version"
-
-if [ ! -L $dest ]; then
-  ln -s /usr/share/rizin/plugins/ $dest
-fi

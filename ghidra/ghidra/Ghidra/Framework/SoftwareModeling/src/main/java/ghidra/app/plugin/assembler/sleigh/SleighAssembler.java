@@ -107,6 +107,9 @@ public class SleighAssembler implements Assembler {
 	@Override
 	public InstructionIterator patchProgram(byte[] insbytes, Address at)
 			throws MemoryAccessException {
+		if (insbytes.length == 0) {
+			return listing.getInstructions(new AddressSet(), true);
+		}
 		Address end = at.add(insbytes.length - 1);
 		listing.clearCodeUnits(at, end, false);
 		memory.setBytes(at, insbytes);
@@ -192,7 +195,7 @@ public class SleighAssembler implements Assembler {
 			throw new AssemblyError(
 				"Context must be fully-specified (full length, no shift, no unknowns)");
 		}
-		if (lang.getContextBaseRegister() != null &&
+		if (lang.getContextBaseRegister() != Register.NO_CONTEXT &&
 			ctx.length() < lang.getContextBaseRegister().getMinimumByteSize()) {
 			throw new AssemblyError(
 				"Context must be fully-specified (full length, no shift, no unknowns)");

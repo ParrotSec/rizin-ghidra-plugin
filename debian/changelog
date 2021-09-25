@@ -1,3 +1,9 @@
+rizin-ghidra-plugin (0.3.0-0parrot1) rolling-testing; urgency=medium
+
+  * New upstream version 0.3.0
+
+ -- Nong Hoang Tu <dmknght@parrotsec.org>  Sun, 26 Sep 2021 05:34:22 +0700
+
 rizin-ghidra-plugin (0.2.0-0parrot6) rolling; urgency=medium
 
   * Rebuild package with newer rizin version.

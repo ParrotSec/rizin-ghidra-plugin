@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2019-2021 Florian Märkl <info@florianmaerkl.de>
+// SPDX-FileCopyrightText: 2019 Ayman Khamouma <kamou.k@gmail.com>
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 #include "ArchMap.h"
@@ -74,6 +76,7 @@ static const std::map<std::string, ArchMapper> arch_map = {
 	{ "mips", { "MIPS" } },
 	{ "dalvik", { "Dalvik" } },
 	{ "6502", { "6502", "default", 16 } },
+	{ "8051", { "8051", "default", 16, true } },
 	{ "java", { "JVM", "default", bits_mapper_default, true } },
 	{ "hppa", { "pa-risc" } },
 	{ "ppc", { "PowerPC" } },
@@ -166,6 +169,8 @@ std::string StrToLower(std::string s)
 
 RZ_API std::string SleighIdFromSleighAsmConfig(const char *cpu, int bits, bool bigendian, const vector<LanguageDescription> &langs)
 {
+	if(!cpu)
+		return std::string();
 	if(std::string(cpu).find(':') != string::npos) // complete id specified
 		return cpu;
 	// short form if possible

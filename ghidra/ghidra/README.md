@@ -21,10 +21,16 @@ If you are a U.S. citizen interested in projects like this, to develop Ghidra an
 cybersecurity tools for NSA to help protect our nation and its allies, consider applying for a 
 [career with us][career].
 
+## Security Warning
+
+**WARNING:** There are known security vulnerabilities within certain versions of Ghidra.  Before 
+proceeding, please read through Ghidra's [Security Advisories][security] for a better understanding 
+of how you might be impacted.
+
 ## Install
 To install an official pre-built multi-platform Ghidra release:  
 * Install [JDK 11 64-bit][jdk11]
-* Download a Ghidra release file from [ghidra-sre.org][project]
+* Download a Ghidra [release file][releases]
 * Extract the Ghidra release file
 * Launch Ghidra: `./ghidraRun` (or `ghidraRun.bat` for Windows)
 
@@ -38,7 +44,7 @@ To create the latest development build for your platform from this source reposi
 
 ##### Install build tools:
 * [JDK 11 64-bit][jdk11]
-* [Gradle 6 or 7][gradle]
+* [Gradle 6.8+ or 7.x][gradle]
 * make, gcc, and g++ (Linux/macOS-only)
 * [Microsoft Visual Studio][vs] (Windows-only)
 
@@ -79,13 +85,10 @@ development process has been highly customized for.
 * Follow the above build instructions so the build completes without errors
 * Install [Eclipse IDE for Java Developers][eclipse]
 
-##### Prepare the development environment (Linux/x86-only, see **NOTE** for other platforms):
+##### Prepare the development environment:
 ``` 
-$ gradle prepdev eclipse buildNatives_linux_x86_64
+$ gradle prepdev eclipse buildNatives
 ```
-**NOTE:** If you are on a different platform, change `buildNatives_linux_x86_64` to the gradle task
-that is appropriate for your platform: `buildNatives_win_x86_64`, `buildNatives_mac_x86_64`, 
-`buildNatives_mac_arm_64`, or `buildNatives_linux_arm_64`
 
 ##### Import Ghidra projects into Eclipse:
 * *File* -> *Import...*
@@ -109,9 +112,10 @@ source project.
 [contrib]: CONTRIBUTING.md
 [devguide]: DevGuide.md
 [career]: https://www.intelligencecareers.gov/nsa
-[project]: https://www.ghidra-sre.org/
+[releases]: https://github.com/NationalSecurityAgency/ghidra/releases
 [jdk11]: https://adoptium.net/releases.html?variant=openjdk11&jvmVariant=hotspot
 [gradle]: https://gradle.org/releases/
 [vs]: https://visualstudio.microsoft.com/vs/community/
 [eclipse]: https://www.eclipse.org/downloads/packages/
 [master]: https://github.com/NationalSecurityAgency/ghidra/archive/refs/heads/master.zip
+[security]: https://github.com/NationalSecurityAgency/ghidra/security/advisories

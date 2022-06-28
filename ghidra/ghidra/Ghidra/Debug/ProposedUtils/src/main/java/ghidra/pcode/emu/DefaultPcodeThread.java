@@ -21,7 +21,8 @@ import java.util.*;
 import ghidra.app.plugin.processors.sleigh.SleighLanguage;
 import ghidra.pcode.exec.*;
 import ghidra.program.model.address.Address;
-import ghidra.program.model.lang.*;
+import ghidra.program.model.lang.Register;
+import ghidra.program.model.lang.RegisterValue;
 import ghidra.program.model.listing.Instruction;
 import ghidra.program.model.pcode.PcodeOp;
 import ghidra.program.util.ProgramContextImpl;
@@ -69,7 +70,7 @@ public class DefaultPcodeThread<T> implements PcodeThread<T> {
 	protected class PcodeThreadExecutor extends PcodeExecutor<T> {
 		volatile boolean suspended = false;
 
-		public PcodeThreadExecutor(Language language, PcodeArithmetic<T> arithmetic,
+		public PcodeThreadExecutor(SleighLanguage language, PcodeArithmetic<T> arithmetic,
 				PcodeExecutorStatePiece<T, T> state) {
 			super(language, arithmetic, state);
 		}
@@ -170,7 +171,8 @@ public class DefaultPcodeThread<T> implements PcodeThread<T> {
 	@Override
 	public void overrideCounter(Address counter) {
 		setCounter(counter);
-		state.setVar(pc, arithmetic.fromConst(counter.getOffset(), pc.getMinimumByteSize()));
+		state.setVar(pc,
+			arithmetic.fromConst(counter.getAddressableWordOffset(), pc.getMinimumByteSize()));
 	}
 
 	@Override
@@ -191,7 +193,7 @@ public class DefaultPcodeThread<T> implements PcodeThread<T> {
 		assignContext(context);
 		state.setVar(contextreg, arithmetic.fromConst(
 			this.context.getUnsignedValueIgnoreMask(),
-			contextreg.getMinimumByteSize()));
+			contextreg.getMinimumByteSize(), true));
 	}
 
 	@Override
@@ -210,11 +212,11 @@ public class DefaultPcodeThread<T> implements PcodeThread<T> {
 	@Override
 	public void reInitialize() {
 		long offset = arithmetic.toConcrete(state.getVar(pc)).longValue();
-		setCounter(language.getDefaultSpace().getAddress(offset));
+		setCounter(language.getDefaultSpace().getAddress(offset, true));
 
 		if (contextreg != Register.NO_CONTEXT) {
 			try {
-				BigInteger ctx = arithmetic.toConcrete(state.getVar(contextreg));
+				BigInteger ctx = arithmetic.toConcrete(state.getVar(contextreg), true);
 				assignContext(new RegisterValue(contextreg, ctx));
 			}
 			catch (AccessPcodeExecutionException e) {
@@ -257,7 +259,7 @@ public class DefaultPcodeThread<T> implements PcodeThread<T> {
 	}
 
 	protected void beginInstructionOrInject() {
-		PcodeProgram inj = injects.get(counter);
+		PcodeProgram inj = getInject(counter);
 		if (inj != null) {
 			instruction = null;
 			frame = executor.begin(inj);
@@ -282,11 +284,17 @@ public class DefaultPcodeThread<T> implements PcodeThread<T> {
 		}
 		postExecuteInstruction();
 		frame = null;
+		instruction = null;
 	}
 
 	@Override
 	public PcodeFrame getFrame() {
 		return frame;
+	}
+
+	@Override
+	public Instruction getInstruction() {
+		return instruction;
 	}
 
 	protected void assertCompletedInstruction() {

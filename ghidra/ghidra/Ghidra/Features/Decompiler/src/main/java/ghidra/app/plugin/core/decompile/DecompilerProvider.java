@@ -15,7 +15,6 @@
  */
 package ghidra.app.plugin.core.decompile;
 
-import java.awt.Color;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.math.BigInteger;
@@ -57,13 +56,15 @@ import utility.function.Callback;
 public class DecompilerProvider extends NavigatableComponentProviderAdapter
 		implements DomainObjectListener, OptionsChangeListener, DecompilerCallbackHandler,
 		DecompilerHighlightService {
-	final static String OPTIONS_TITLE = "Decompiler";
 
-	private static Icon REFRESH_ICON = Icons.REFRESH_ICON;
-	static final ImageIcon C_SOURCE_ICON =
+	private static final String OPTIONS_TITLE = "Decompiler";
+
+	private static final Icon REFRESH_ICON = Icons.REFRESH_ICON;
+	private static final ImageIcon C_SOURCE_ICON =
 		ResourceManager.loadImage("images/decompileFunction.gif");
 
-	private DockingAction graphASTControlFlowAction;
+	private DockingAction pcodeGraphAction;
+	private DockingAction astGraphAction;
 
 	private final DecompilePlugin plugin;
 	private ClipboardService clipboardService;
@@ -152,7 +153,7 @@ public class DecompilerProvider extends NavigatableComponentProviderAdapter
 
 	@Override
 	public boolean isSnapshot() {
-		// we are a snapshot when we are 'disconnected' 
+		// we are a snapshot when we are 'disconnected'
 		return !isConnected();
 	}
 
@@ -225,7 +226,7 @@ public class DecompilerProvider extends NavigatableComponentProviderAdapter
 
 		if (!isConnected()) {
 			if (program == null) {
-				// Special Case: this 'disconnected' provider is waiting to be initialized 
+				// Special Case: this 'disconnected' provider is waiting to be initialized
 				// with the first goTo() callback
 				doSetProgram(gotoProgram);
 			}
@@ -263,6 +264,20 @@ public class DecompilerProvider extends NavigatableComponentProviderAdapter
 	public void requestFocus() {
 		controller.getDecompilerPanel().requestFocus();
 		tool.toFront(this);
+	}
+
+//==================================================================================================
+// DecompilerHighlightService interface methods
+//==================================================================================================
+
+	@Override
+	public DecompilerHighlighter createHighlighter(CTokenHighlightMatcher tm) {
+		return getDecompilerPanel().createHighlighter(tm);
+	}
+
+	@Override
+	public DecompilerHighlighter createHighlighter(String id, CTokenHighlightMatcher tm) {
+		return getDecompilerPanel().createHighlighter(id, tm);
 	}
 
 //==================================================================================================
@@ -361,6 +376,7 @@ public class DecompilerProvider extends NavigatableComponentProviderAdapter
 		if (clipboardService != null) {
 			clipboardService.deRegisterClipboardContentProvider(clipboardProvider);
 		}
+
 		controller.dispose();
 		program = null;
 		currentLocation = null;
@@ -447,7 +463,7 @@ public class DecompilerProvider extends NavigatableComponentProviderAdapter
 	@Override
 	public String getTextSelection() {
 		DecompilerPanel decompilerPanel = controller.getDecompilerPanel();
-		return decompilerPanel.getTextSelection();
+		return decompilerPanel.getSelectedText();
 	}
 
 	boolean isBusy() {
@@ -487,7 +503,7 @@ public class DecompilerProvider extends NavigatableComponentProviderAdapter
 		decompilerPanel.setCursorPosition(location);
 	}
 
-	DecompilerController getController() {
+	public DecompilerController getController() {
 		return controller;
 	}
 
@@ -645,6 +661,7 @@ public class DecompilerProvider extends NavigatableComponentProviderAdapter
 		return controller.getDecompilerPanel();
 	}
 
+	// snapshot callback
 	public void cloneWindow() {
 		DecompilerProvider newProvider = plugin.createNewDisconnectedProvider();
 
@@ -657,16 +674,13 @@ public class DecompilerProvider extends NavigatableComponentProviderAdapter
 
 			// Any change in the HighlightTokens should be delivered to the new panel
 			DecompilerPanel myPanel = getDecompilerPanel();
-			TokenHighlights myHighlights = myPanel.getSecondaryHighlightedTokens();
 			newProvider.setLocation(currentLocation, myPanel.getViewerPosition());
 
-			// transfer any state after the new decompiler is initialized 
+			// transfer any state after the new decompiler is initialized
 			DecompilerPanel newPanel = newProvider.getDecompilerPanel();
-			Map<String, Color> highlightsByName = myHighlights.copyHighlightsByName();
 			newProvider.doWheNotBusy(() -> {
-
 				newPanel.setViewerPosition(myViewPosition);
-				newPanel.applySecondaryHighlights(highlightsByName);
+				newPanel.cloneHighlights(myPanel);
 			});
 		});
 	}
@@ -773,9 +787,12 @@ public class DecompilerProvider extends NavigatableComponentProviderAdapter
 		RenameFunctionAction renameFunctionAction = new RenameFunctionAction();
 		setGroupInfo(renameFunctionAction, functionGroup, subGroupPosition++);
 
-		// not a function action, but it fits nicely in this group
+		// not function actions, but they fit nicely in this group
 		RenameLabelAction renameLabelAction = new RenameLabelAction();
 		setGroupInfo(renameLabelAction, functionGroup, subGroupPosition++);
+
+		RemoveLabelAction removeLabelAction = new RemoveLabelAction();
+		setGroupInfo(removeLabelAction, functionGroup, subGroupPosition++);
 
 		//
 		// Variables
@@ -898,7 +915,7 @@ public class DecompilerProvider extends NavigatableComponentProviderAdapter
 		// Comments
 		//
 		// NOTE: this is just a placeholder to represent where the comment actions should appear
-		//       in relation to our local actions.  
+		//       in relation to our local actions.
 		//
 
 		//
@@ -911,8 +928,8 @@ public class DecompilerProvider extends NavigatableComponentProviderAdapter
 		setGroupInfo(findAction, searchGroup, subGroupPosition++);
 
 		//
-		// References 
-		// 
+		// References
+		//
 
 		// note: set the menu group so that the 'References' group is with the 'Find' action
 		String referencesParentGroup = searchGroup;
@@ -986,6 +1003,7 @@ public class DecompilerProvider extends NavigatableComponentProviderAdapter
 		addLocalAction(deleteSigAction);
 		addLocalAction(renameFunctionAction);
 		addLocalAction(renameLabelAction);
+		addLocalAction(removeLabelAction);
 		addLocalAction(debugFunctionAction);
 		addLocalAction(convertAction);
 		addLocalAction(findAction);
@@ -1006,21 +1024,26 @@ public class DecompilerProvider extends NavigatableComponentProviderAdapter
 	}
 
 	private void graphServiceRemoved() {
-		if (graphASTControlFlowAction == null) {
+		if (pcodeGraphAction == null) {
 			return;
 		}
 		if (tool.getService(GraphDisplayBroker.class) == null) {
-			tool.removeAction(graphASTControlFlowAction);
-			graphASTControlFlowAction.dispose();
-			graphASTControlFlowAction = null;
+			tool.removeAction(pcodeGraphAction);
+			tool.removeAction(astGraphAction);
+			astGraphAction.dispose();
+			pcodeGraphAction.dispose();
+			pcodeGraphAction = null;
+			astGraphAction = null;
 		}
 	}
 
 	private void graphServiceAdded() {
 		GraphDisplayBroker service = tool.getService(GraphDisplayBroker.class);
 		if (service != null && service.getDefaultGraphDisplayProvider() != null) {
-			graphASTControlFlowAction = new GraphASTControlFlowAction();
-			addLocalAction(graphASTControlFlowAction);
+			pcodeGraphAction = new PCodeCfgAction();
+			addLocalAction(pcodeGraphAction);
+			astGraphAction = new PCodeDfgAction();
+			addLocalAction(astGraphAction);
 		}
 	}
 
@@ -1071,16 +1094,11 @@ public class DecompilerProvider extends NavigatableComponentProviderAdapter
 		controller.programClosed(closedProgram);
 	}
 
-	@Deprecated // to be removed post 9.2; replace with an API to manipulate primary highlights
-	@Override
-	public ClangLayoutController getLayoutModel() {
-		return (ClangLayoutController) getDecompilerPanel().getLayoutModel();
+	public void tokenRenamed(ClangToken tokenAtCursor, String newName) {
+		plugin.handleTokenRenamed(tokenAtCursor, newName);
 	}
 
-	@Deprecated // to be removed post 9.2; replace with an API to manipulate primary highlights
-	@Override
-	public void clearHighlights() {
-		getDecompilerPanel().clearPrimaryHighlights();
+	void handleTokenRenamed(ClangToken tokenAtCursor, String newName) {
+		controller.getDecompilerPanel().tokenRenamed(tokenAtCursor, newName);
 	}
-
 }

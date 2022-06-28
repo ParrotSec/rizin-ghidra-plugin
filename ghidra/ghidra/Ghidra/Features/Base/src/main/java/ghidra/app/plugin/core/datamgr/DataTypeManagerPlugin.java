@@ -26,6 +26,8 @@ import java.util.Map.Entry;
 import javax.swing.SwingUtilities;
 import javax.swing.tree.TreePath;
 
+import org.apache.commons.lang3.StringUtils;
+
 import docking.ActionContext;
 import docking.Tool;
 import docking.action.*;
@@ -360,7 +362,12 @@ public class DataTypeManagerPlugin extends ProgramPlugin
 	}
 
 	public DataTypesProvider createProvider() {
-		return new DataTypesProvider(this, SEACH_PROVIDER_NAME);
+
+		DataTypesProvider newProvider = new DataTypesProvider(this, SEACH_PROVIDER_NAME);
+		newProvider.setIncludeDataTypeMembersInFilter(provider.includeDataMembersInSearch());
+		newProvider.setFilteringArrays(provider.isFilteringArrays());
+		newProvider.setFilteringPointers(provider.isFilteringPointers());
+		return newProvider;
 	}
 
 	public void closeProvider(DataTypesProvider providerToClose) {
@@ -525,8 +532,13 @@ public class DataTypeManagerPlugin extends ProgramPlugin
 	@Override
 	public DataType getDataType(String filterText) {
 		DataTypeChooserDialog dialog = new DataTypeChooserDialog(this);
-		dialog.setFilterText(filterText);
-		tool.showDialog(dialog);
+		if (!StringUtils.isBlank(filterText)) {
+			dialog.showPrepopulatedDialog(tool, filterText);
+		}
+		else {
+			tool.showDialog(dialog);
+		}
+
 		return dialog.getSelectedDataType();
 	}
 
@@ -606,12 +618,16 @@ public class DataTypeManagerPlugin extends ProgramPlugin
 	}
 
 	@Override
-	public void setRecentlyUsed(DataType dt) {
-		dataTypeManagerHandler.setRecentlyUsedDataType(dt);
+	public List<DataType> getSelectedDatatypes() {
+		if (provider.isVisible()) {
+			return provider.getSelectedDataTypes();
+		}
+		return Collections.emptyList();
 	}
 
-	public boolean includeDataMembersInSearch() {
-		return provider.includeDataMembersInSearch();
+	@Override
+	public void setRecentlyUsed(DataType dt) {
+		dataTypeManagerHandler.setRecentlyUsedDataType(dt);
 	}
 
 	@Override

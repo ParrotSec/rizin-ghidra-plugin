@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2020-2021 Florian Märkl <info@florianmaerkl.de>
+// SPDX-FileCopyrightText: 2020 FXTi <zjxiang1998@gmail.com>
+// SPDX-FileCopyrightText: 2020 pancake <pancake@youterm.com>
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 #include <rz_lib.h>
@@ -25,7 +28,7 @@ static int archinfo(RzAnalysis *analysis, int query)
 
 	try
 	{
-		sanalysis.init(analysis->cpu, analysis->bits, analysis->big_endian, analysis ? analysis->iob.io : nullptr, SleighAsm::getConfig(analysis));
+		sanalysis.init(analysis->cpu, analysis->bits, analysis->big_endian, SleighAsm::getConfig(analysis));
 	}
 	catch(const LowlevelError &e)
 	{
@@ -1379,7 +1382,7 @@ static int sleigh_op(RzAnalysis *a, RzAnalysisOp *analysis_op, ut64 addr, const 
 {
 	try
 	{
-		sanalysis.init(a->cpu, a->bits, a->big_endian, a? a->iob.io : nullptr, SleighAsm::getConfig(a));
+		sanalysis.init(a->cpu, a->bits, a->big_endian, SleighAsm::getConfig(a));
 
 		analysis_op->addr = addr;
 		analysis_op->sign = true;
@@ -1388,8 +1391,7 @@ static int sleigh_op(RzAnalysis *a, RzAnalysisOp *analysis_op, ut64 addr, const 
 		PcodeSlg pcode_slg(&sanalysis);
 		AssemblySlg assem(&sanalysis);
 		Address caddr(sanalysis.trans.getDefaultCodeSpace(), addr);
-		sanalysis.check(addr, data, len);
-		analysis_op->size = sanalysis.genOpcode(pcode_slg, caddr);
+		analysis_op->size = sanalysis.genOpcode(pcode_slg, caddr, data, len);
 		if((analysis_op->size < 1) || (sanalysis.trans.printAssembly(assem, caddr) < 1))
 			return analysis_op->size; // When current place has no available code, return ILL.
 
@@ -1400,7 +1402,8 @@ static int sleigh_op(RzAnalysis *a, RzAnalysisOp *analysis_op, ut64 addr, const 
 			return analysis_op->size;
 		}
 
-		SleighInstruction &ins = *sanalysis.trans.getInstruction(caddr);
+		std::unique_ptr<SleighInstruction> sinsn(sanalysis.trans.getInstruction(caddr));
+		SleighInstruction &ins = *sinsn;
 		FlowType ftype = ins.getFlowType();
 		bool isRefed = false;
 
@@ -1487,10 +1490,12 @@ static int sleigh_op(RzAnalysis *a, RzAnalysisOp *analysis_op, ut64 addr, const 
 				{
 					char *reg = getIndirectReg(ins, isRefed);
 					if(reg)
+					{
 						if(isRefed)
 							analysis_op->ireg = reg;
 						else
 							analysis_op->reg = reg;
+					}
 
 					analysis_op->type = RZ_ANALYSIS_OP_TYPE_UCCALL;
 					analysis_op->fail = ins.getFallThrough().getOffset();
@@ -1791,7 +1796,7 @@ static char *get_reg_profile(RzAnalysis *analysis)
 
 	try
 	{
-		sanalysis.init(analysis->cpu, analysis->bits, analysis->big_endian, analysis ? analysis->iob.io : nullptr, SleighAsm::getConfig(analysis));
+		sanalysis.init(analysis->cpu, analysis->bits, analysis->big_endian, SleighAsm::getConfig(analysis));
 	}
 	catch(const LowlevelError &e)
 	{
@@ -3285,8 +3290,8 @@ RzAnalysisPlugin rz_analysis_plugin_ghidra = {
 	/* .archinfo = */ &archinfo,
 	/* .analysis_mask = */ nullptr,
 	/* .preludes = */ nullptr,
+	/* .address_bits = */ nullptr,
 	/* .op = */ &sleigh_op,
-	/* .set_reg_profile = */ nullptr,
 	/* .get_reg_profile = */ &get_reg_profile,
 	/* .fingerprint_bb = */ nullptr,
 	/* .fingerprint_fcn = */ nullptr,

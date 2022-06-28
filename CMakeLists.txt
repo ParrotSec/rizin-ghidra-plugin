@@ -3,10 +3,11 @@ set(PKG_CONFIG_USE_CMAKE_PREFIX_PATH True)
 
 project(rz-ghidra)
 
-set(RIZIN_INSTALL_PLUGDIR "share/rizin/plugins" CACHE STRING "Directory to install rizin plugin into")
-set(CUTTER_INSTALL_PLUGDIR "share/rizin/cutter/plugins/native" CACHE STRING "Directory to install Cutter plugin into")
+list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 
-set(CUTTER_SOURCE_DIR CUTTER_SOURCE_DIR-NOTFOUND CACHE STRING "Root directory of Cutter source")
+find_package(Rizin REQUIRED Core)
+
+set(RIZIN_INSTALL_PLUGDIR "${Rizin_PLUGINDIR}" CACHE STRING "Directory to install rizin plugins into")
 
 option(BUILD_CUTTER_PLUGIN "Build rz-ghidra plugin for Cutter" OFF)
 option(BUILD_DECOMPILE_EXECUTABLE "Build \"decompile\" executable as used by Ghidra (not needed for rizin)" OFF)
@@ -15,7 +16,10 @@ option(BUILD_SLASPECS "Build Sleigh specs for architectures from Ghidra" ON)
 option(BUILD_SLEIGH_PLUGIN "Build asm and analysis plugin to use sleigh as a disassembler in rizin" ON)
 option(GENERATE_PARSERS "Re-generate all parsers with Bison/Flex instead of using pre-generated ones" OFF)
 
-list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
+if (BUILD_CUTTER_PLUGIN)
+	find_package(Cutter REQUIRED)
+	set(CUTTER_INSTALL_PLUGDIR "${Cutter_USER_PLUGINDIR}" CACHE STRING "Directory to install Cutter plugin into")
+endif()
 
 if(CMAKE_VERSION VERSION_LESS "3.1")
 	if (CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
@@ -71,12 +75,10 @@ set(ANALYSIS_SOURCE
 		src/analysis_ghidra.cpp)
 endif()
 
-find_package(Rizin REQUIRED)
-
 add_library(core_ghidra SHARED ${CORE_SOURCE})
 target_link_libraries(core_ghidra ghidra_libdecomp)
 target_link_libraries(core_ghidra pugixml)
-target_link_libraries(core_ghidra Rizin::librz)
+target_link_libraries(core_ghidra Rizin::Core)
 set_target_properties(core_ghidra PROPERTIES
 		OUTPUT_NAME core_ghidra
 		PREFIX "")

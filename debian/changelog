@@ -1,3 +1,9 @@
+rizin-ghidra-plugin (0.4.0-0parrot2) parrot-updates; urgency=medium
+
+  * New pkging structure
+
+ -- Nong Hoang Tu <dmknght@parrotsec.org>  Tue, 05 Jul 2022 05:47:31 +0700
+
 rizin-ghidra-plugin (0.4.0-0parrot1) parrot-updates; urgency=medium
 
   * Edit the extension to the latest that rizin-ghidra uses

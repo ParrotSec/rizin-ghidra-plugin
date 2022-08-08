@@ -1,3 +1,10 @@
+rizin-ghidra-plugin (0.4.0-0parrot6) parrot-updates; urgency=medium
+
+  * Update changelog for 0.4.0-0parrot5 release
+  * Fix install lib from tmp folder caused faild to install in schroot
+
+ -- Nong Hoang Tu <dmknght@parrotsec.org>  Tue, 09 Aug 2022 03:15:42 +0700
+
 rizin-ghidra-plugin (0.4.0-0parrot5) parrot-updates; urgency=medium
 
   * Fix missing rizin-cutter binary

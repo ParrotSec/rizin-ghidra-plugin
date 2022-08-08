@@ -9,4 +9,5 @@ override_dh_install:
 	install */cutter-plugin/librz_ghidra_cutter.so $(CURDIR)/debian/rizin-plugin-ghidra/usr/share/rizin/cutter/plugins/native/
 	dh_install
 	rm -rf $(CURDIR)/debian/rizin-plugin-ghidra/tmp/
+	rm -rf $(CURDIR)/debian/.debhelper/
 

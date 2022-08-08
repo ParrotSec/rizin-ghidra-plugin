@@ -1,3 +1,9 @@
+rizin-ghidra-plugin (0.4.0-0parrot8) parrot-updates; urgency=medium
+
+  * Fix tmp file exists when build in schroot
+
+ -- Nong Hoang Tu <dmknght@parrotsec.org>  Tue, 09 Aug 2022 04:46:32 +0700
+
 rizin-ghidra-plugin (0.4.0-0parrot7) parrot-updates; urgency=medium
 
   * Use automation build of Debian instead of define files manually

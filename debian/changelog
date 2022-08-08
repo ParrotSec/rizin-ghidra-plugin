@@ -2,7 +2,7 @@ rizin-ghidra-plugin (0.4.0-0parrot5) parrot-updates; urgency=medium
 
   * Fix missing rizin-cutter binary
 
- -- Nong Hoang Tu <dmknght@parrotsec.org>  Mon, 08 Aug 2022 21:38:48 +0700
+ -- Nong Hoang Tu <dmknght@parrotsec.org>  Mon, 08 Aug 2022 21:49:37 +0700
 
 rizin-ghidra-plugin (0.4.0-0parrot4) parrot-updates; urgency=medium
 

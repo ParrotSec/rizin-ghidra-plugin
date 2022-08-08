@@ -1,2 +1,2 @@
 debian/tmp/usr/lib/*/rizin/plugins/
-debian/tmp/tmp/rizin-ghidra-plugin/debian/.debhelper/generated/_source/home/.local/share/rizin/cutter/plugins/native/librz_ghidra_cutter.so usr/share/rizin/cutter/plugins/native/
+*/cutter-plugin/librz_ghidra_cutter.so usr/share/rizin/cutter/plugins/native/

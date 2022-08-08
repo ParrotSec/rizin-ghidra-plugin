@@ -19,13 +19,3 @@ Description: A fork of Ghidra's decompiler for Rizin and Cutter
  written entirely in C++, so Ghidra itself is not required at all and the
  plugin can be built self-contained.
 
-Package: librizin-plugin-ghidra-dev
-Architecture: amd64
-Section: libdevel
-Description: A fork of Ghidra's decompiler for Rizin and Cutter
- This is an intergration of the Ghidra decompiler and Sleigh Disassembler
- for Rizin. It is solely based on the decompiler part of Ghidra, which is
- written entirely in C++, so Ghidra itself is not required at all and the
- plugin can be built self-contained.
- This package contains .pc file and header of rizin-plugin-ghidra.
-

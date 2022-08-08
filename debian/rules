@@ -5,6 +5,8 @@
 	dh $@ --buildsystem=cmake -- DESTDIR=build
 override_dh_auto_configure:
 	dh_auto_configure -- -DBUILD_CUTTER_PLUGIN=ON -DCUTTER_SOURCE_DIR=/usr/include/librz-cutter -DCMAKE_INSTALL_PREFIX=/usr/ -DCMAKE_PREFIX_PATH=/usr
-override_dh_missing:
-	rm -rf debian/tmp/
-	dh_missing
+override_dh_install:
+	install */cutter-plugin/librz_ghidra_cutter.so $(CURDIR)/debian/rizin-plugin-ghidra/usr/share/rizin/cutter/plugins/native/
+	dh_install
+	rm -rf $(CURDIR)/debian/rizin-plugin-ghidra/tmp/
+

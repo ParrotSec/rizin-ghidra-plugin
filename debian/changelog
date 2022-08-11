@@ -1,3 +1,9 @@
+rizin-ghidra-plugin (0.4.0-0parrot9) parrot-updates; urgency=medium
+
+  * Fix template file when build
+
+ -- Nong Hoang Tu <dmknght@parrotsec.org>  Thu, 11 Aug 2022 22:20:01 +0700
+
 rizin-ghidra-plugin (0.4.0-0parrot8) parrot-updates; urgency=medium
 
   * Fix tmp file exists when build in schroot

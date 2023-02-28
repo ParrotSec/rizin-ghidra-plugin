@@ -31,12 +31,13 @@ import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
 
 import docking.DialogComponentProvider;
-import docking.options.editor.ButtonPanelFactory;
 import docking.widgets.EmptyBorderButton;
+import docking.widgets.button.BrowseButton;
 import docking.widgets.combobox.GhidraComboBox;
 import docking.widgets.dialogs.MultiLineMessageDialog;
 import docking.widgets.label.GLabel;
 import docking.widgets.list.GListCellRenderer;
+import generic.theme.GIcon;
 import ghidra.app.services.ProgramManager;
 import ghidra.app.util.*;
 import ghidra.app.util.bin.ByteProvider;
@@ -55,14 +56,11 @@ import ghidra.util.*;
 import ghidra.util.layout.PairLayout;
 import ghidra.util.layout.VerticalLayout;
 import ghidra.util.task.TaskBuilder;
-import resources.ResourceManager;
 
 /**
  * Dialog for importing a file into Ghidra as a program.
  */
 public class ImporterDialog extends DialogComponentProvider {
-
-	public static final String LAST_IMPORTFILE_PREFERENCE_KEY = "Importer.LastFile";
 
 	protected PluginTool tool;
 	private ProgramManager programManager;
@@ -118,7 +116,7 @@ public class ImporterDialog extends DialogComponentProvider {
 			// only save the imported file's path if its a local filesystem path that
 			// will be valid when used later.  FSRL paths that drill into container files
 			// aren't widely supported yet.
-			Preferences.setProperty(LAST_IMPORTFILE_PREFERENCE_KEY, fsrl.getPath());
+			Preferences.setProperty(Preferences.LAST_IMPORT_FILE, fsrl.getPath());
 		}
 
 		addWorkPanel(buildWorkPanel());
@@ -212,7 +210,7 @@ public class ImporterDialog extends DialogComponentProvider {
 		folderNameTextField = new JTextField();
 		folderNameTextField.setEditable(false);
 		folderNameTextField.setFocusable(false);
-		folderButton = ButtonPanelFactory.createButton(ButtonPanelFactory.BROWSE_TYPE);
+		folderButton = new BrowseButton();
 		folderButton.addActionListener(e -> chooseProjectFolder());
 
 		JPanel panel = new JPanel(new BorderLayout());
@@ -226,7 +224,7 @@ public class ImporterDialog extends DialogComponentProvider {
 		languageTextField.setEditable(false);
 		languageTextField.setFocusable(false);
 
-		languageButton = ButtonPanelFactory.createButton(ButtonPanelFactory.BROWSE_TYPE);
+		languageButton = new BrowseButton();
 		languageButton.addActionListener(e -> {
 			Object selectedItem = loaderComboBox.getSelectedItem();
 			if (selectedItem instanceof Loader) {
@@ -243,7 +241,7 @@ public class ImporterDialog extends DialogComponentProvider {
 		});
 
 		Font font = languageButton.getFont();
-		languageButton.setFont(new Font(font.getName(), Font.BOLD, font.getSize()));
+		languageButton.setFont(font.deriveFont(Font.BOLD));
 
 		JPanel panel = new JPanel(new BorderLayout());
 		panel.add(languageTextField, BorderLayout.CENTER);
@@ -277,8 +275,7 @@ public class ImporterDialog extends DialogComponentProvider {
 
 	private Component buildLoaderInfoButton() {
 		JPanel panel = new JPanel(new BorderLayout());
-		EmptyBorderButton helpButton =
-			new EmptyBorderButton(ResourceManager.loadImage("images/information.png"));
+		EmptyBorderButton helpButton = new EmptyBorderButton(new GIcon("icon.information"));
 		helpButton.setToolTipText("Show list of supported format/loaders");
 
 		helpButton.addActionListener(e -> showSupportedImportFormats());
@@ -529,17 +526,10 @@ public class ImporterDialog extends DialogComponentProvider {
 
 	private boolean isFilenameTooLong() {
 		int maxNameLen = tool.getProject().getProjectData().getMaxNameLength();
-		String fullPath = getName();
-		String currentPath = fullPath;
-		while (!StringUtils.isBlank(currentPath)) {
-			String filename = FilenameUtils.getName(currentPath);
-			if (filename.isEmpty()) {
-				return false;
-			}
-			if (filename.length() >= maxNameLen) {
+		for (String pathPart : getName().split("/")) {
+			if (pathPart.length() >= maxNameLen) {
 				return true;
 			}
-			currentPath = FilenameUtils.getFullPathNoEndSeparator(currentPath);
 		}
 		return false;
 	}

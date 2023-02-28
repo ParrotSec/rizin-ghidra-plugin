@@ -88,6 +88,7 @@ public class LldbModelTargetThreadImpl extends LldbModelTargetObjectImpl
 			ACCESSIBLE_ATTRIBUTE_NAME, accessible = false, //
 			DISPLAY_ATTRIBUTE_NAME, getDisplay(), //
 			STATE_ATTRIBUTE_NAME, TargetExecutionState.ALIVE, //
+			TID_ATTRIBUTE_NAME, thread.GetThreadID().intValue(), //
 			SUPPORTED_STEP_KINDS_ATTRIBUTE_NAME, SUPPORTED_KINDS //
 		), "Initialized");
 
@@ -137,12 +138,12 @@ public class LldbModelTargetThreadImpl extends LldbModelTargetObjectImpl
 
 	@Override
 	public CompletableFuture<Void> step(TargetStepKind kind) {
-		return getModel().gateFuture(getManager().execute(new LldbStepCommand(getManager(), null, kind, null)));
+		return getModel().gateFuture(getManager().execute(new LldbStepCommand(getManager(), getThread(), kind, null)));
 	}
 
 	@Override
 	public CompletableFuture<Void> step(Map<String, ?> args) {
-		return getModel().gateFuture(getManager().execute(new LldbStepCommand(getManager(), null, null, args)));
+		return getModel().gateFuture(getManager().execute(new LldbStepCommand(getManager(), getThread(), null, args)));
 	}
 
 	@Override

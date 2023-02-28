@@ -39,6 +39,7 @@ import ghidra.app.plugin.core.debug.gui.DebuggerResources.DebugProgramAction;
 import ghidra.app.plugin.core.debug.gui.DebuggerResources.DisconnectAllAction;
 import ghidra.app.plugin.core.debug.mapping.DebuggerTargetTraceMapper;
 import ghidra.app.plugin.core.debug.service.model.launch.DebuggerProgramLaunchOffer;
+import ghidra.app.plugin.core.debug.service.model.launch.DebuggerProgramLaunchOffer.PromptMode;
 import ghidra.app.plugin.core.debug.utils.BackgroundUtils;
 import ghidra.app.services.*;
 import ghidra.async.AsyncUtils;
@@ -87,7 +88,8 @@ public class DebuggerModelServiceProxyPlugin extends Plugin
 	private static final DebuggerProgramLaunchOffer DUMMY_LAUNCH_OFFER =
 		new DebuggerProgramLaunchOffer() {
 			@Override
-			public CompletableFuture<Void> launchProgram(TaskMonitor monitor, boolean prompt) {
+			public CompletableFuture<LaunchResult> launchProgram(TaskMonitor monitor,
+					PromptMode prompt, LaunchConfigurator configurator) {
 				throw new AssertionError("Who clicked me?");
 			}
 
@@ -161,6 +163,9 @@ public class DebuggerModelServiceProxyPlugin extends Plugin
 		@Override
 		public void elementAdded(DebuggerObjectModel element) {
 			modelListeners.fire.elementAdded(element);
+			if (currentModel == null) {
+				activateModel(element);
+			}
 		}
 
 		@Override
@@ -265,13 +270,23 @@ public class DebuggerModelServiceProxyPlugin extends Plugin
 	}
 
 	@Override
+	public CompletableFuture<DebuggerObjectModel> showConnectDialog() {
+		return delegate.doShowConnectDialog(tool, null, null);
+	}
+
+	@Override
+	public CompletableFuture<DebuggerObjectModel> showConnectDialog(Program program) {
+		return delegate.doShowConnectDialog(tool, null, program);
+	}
+
+	@Override
 	public CompletableFuture<DebuggerObjectModel> showConnectDialog(DebuggerModelFactory factory) {
-		return delegate.doShowConnectDialog(tool, factory);
+		return delegate.doShowConnectDialog(tool, factory, null);
 	}
 
 	@Override
 	public Stream<DebuggerProgramLaunchOffer> getProgramLaunchOffers(Program program) {
-		return orderOffers(delegate.getProgramLaunchOffers(program), program);
+		return orderOffers(delegate.doGetProgramLaunchOffers(tool, program), program);
 	}
 
 	protected List<String> readMostRecentLaunches(Program program) {
@@ -326,12 +341,13 @@ public class DebuggerModelServiceProxyPlugin extends Plugin
 		return offers.sorted(Comparator.comparingInt(o -> -mrl.indexOf(o.getConfigName())));
 	}
 
-	private void debugProgram(DebuggerProgramLaunchOffer offer, Program program, boolean prompt) {
-		BackgroundUtils.async(tool, program, offer.getButtonTitle(), true, true, true, (p, m) -> {
-			List<String> mrl = new ArrayList<>(readMostRecentLaunches(program));
-			mrl.remove(offer.getConfigName());
-			mrl.add(offer.getConfigName());
-			writeMostRecentLaunches(program, mrl);
+	private void debugProgram(DebuggerProgramLaunchOffer offer, Program program,
+			PromptMode prompt) {
+		BackgroundUtils.asyncModal(tool, offer.getButtonTitle(), true, true, m -> {
+			List<String> recent = new ArrayList<>(readMostRecentLaunches(program));
+			recent.remove(offer.getConfigName());
+			recent.add(offer.getConfigName());
+			writeMostRecentLaunches(program, recent);
 			CompletableFuture.runAsync(() -> {
 				updateActionDebugProgram();
 			}, AsyncUtils.SWING_EXECUTOR).exceptionally(ex -> {
@@ -356,7 +372,7 @@ public class DebuggerModelServiceProxyPlugin extends Plugin
 		if (offer == null || program == null) {
 			return;
 		}
-		debugProgram(offer, program, false);
+		debugProgram(offer, program, PromptMode.ON_ERROR);
 	}
 
 	private void debugProgramStateActivated(ActionState<DebuggerProgramLaunchOffer> offer,
@@ -371,7 +387,7 @@ public class DebuggerModelServiceProxyPlugin extends Plugin
 		if (program == null) {
 			return;
 		}
-		debugProgram(offer, program, true);
+		debugProgram(offer, program, PromptMode.ALWAYS);
 	}
 
 	private void updateActionDebugProgram() {
@@ -518,13 +534,8 @@ public class DebuggerModelServiceProxyPlugin extends Plugin
 	}
 
 	@Override
-	public TraceRecorder doRecordTargetPromptOffers(PluginTool t, TargetObject target) {
-		return delegate.doRecordTargetPromptOffers(t, target);
-	}
-
-	@Override
 	public TraceRecorder recordTargetPromptOffers(TargetObject target) {
-		return doRecordTargetPromptOffers(tool, target);
+		return delegate.doRecordTargetPromptOffers(tool, target);
 	}
 
 	@Override

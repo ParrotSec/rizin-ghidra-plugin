@@ -15,7 +15,7 @@
  */
 package generic;
 
-import java.util.Iterator;
+import java.util.*;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -23,6 +23,16 @@ import java.util.stream.Stream;
  * Some utilities for when singleton collections are expected
  */
 public interface Unique {
+
+	static <T> T assertAtMostOne(T[] arr) {
+		if (arr.length == 0) {
+			return null;
+		}
+		if (arr.length == 1) {
+			return arr[0];
+		}
+		throw new AssertionError("Expected at most one. Got many: " + List.of(arr));
+	}
 
 	/**
 	 * Assert that exactly one element is in an iterable and get that element
@@ -39,7 +49,12 @@ public interface Unique {
 		}
 		T result = it.next();
 		if (it.hasNext()) {
-			throw new AssertionError("Expected exactly one. Got many.");
+			List<T> all = new ArrayList<>();
+			all.add(result);
+			while (it.hasNext()) {
+				all.add(it.next());
+			}
+			throw new AssertionError("Expected exactly one. Got many: " + all);
 		}
 		return result;
 	}

@@ -26,7 +26,6 @@ import ghidra.app.plugin.core.debug.gui.AbstractGhidraHeadedDebuggerGUITest;
 import ghidra.app.plugin.core.debug.gui.listing.DebuggerListingPlugin;
 import ghidra.app.plugin.core.debug.gui.listing.DebuggerListingProvider;
 import ghidra.app.plugin.core.debug.gui.time.DebuggerTimeSelectionDialog;
-import ghidra.async.AsyncTestUtils;
 import ghidra.program.model.address.AddressSetView;
 import ghidra.program.util.ProgramLocation;
 import ghidra.trace.database.memory.DBTraceMemoryManager;
@@ -35,8 +34,7 @@ import ghidra.trace.model.time.schedule.TraceSchedule;
 import ghidra.util.Swing;
 import ghidra.util.database.UndoableTransaction;
 
-public class DebuggerTraceViewDiffPluginTest extends AbstractGhidraHeadedDebuggerGUITest
-		implements AsyncTestUtils {
+public class DebuggerTraceViewDiffPluginTest extends AbstractGhidraHeadedDebuggerGUITest {
 
 	protected DebuggerTraceViewDiffPlugin traceDiffPlugin;
 	protected DebuggerListingPlugin listingPlugin;
@@ -147,9 +145,9 @@ public class DebuggerTraceViewDiffPluginTest extends AbstractGhidraHeadedDebugge
 
 		waitOn(traceDiffPlugin.startComparison(TraceSchedule.snap(1)));
 
-		assertListingBackgroundAt(DebuggerTraceViewDiffPlugin.DEFAULT_DIFF_COLOR,
+		assertListingBackgroundAt(DebuggerTraceViewDiffPlugin.COLOR_DIFF,
 			traceDiffPlugin.altListingPanel, tb.addr(0x00400123), 0);
-		assertListingBackgroundAt(DebuggerTraceViewDiffPlugin.DEFAULT_DIFF_COLOR,
+		assertListingBackgroundAt(DebuggerTraceViewDiffPlugin.COLOR_DIFF,
 			listingProvider.getListingPanel(), tb.addr(0x00400123), 0);
 
 		AddressSetView expected = tb.set(tb.range(0x00400123, 0x0040012a));

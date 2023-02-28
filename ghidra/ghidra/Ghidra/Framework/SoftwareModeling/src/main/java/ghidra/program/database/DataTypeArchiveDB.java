@@ -100,7 +100,7 @@ public class DataTypeArchiveDB extends DomainObjectAdapterDB
 	 */
 	public DataTypeArchiveDB(DomainFolder folder, String name, Object consumer)
 			throws IOException, DuplicateNameException, InvalidNameException {
-		super(new DBHandle(), name, 500, 1000, consumer);
+		super(new DBHandle(), name, 500, consumer);
 		this.name = name;
 
 		recordChanges = false;
@@ -109,17 +109,17 @@ public class DataTypeArchiveDB extends DomainObjectAdapterDB
 			int id = startTransaction("create data type archive");
 
 			createDatabase();
-			if (createManagers(CREATE, TaskMonitorAdapter.DUMMY_MONITOR) != null) {
+			if (createManagers(CREATE, TaskMonitor.DUMMY) != null) {
 				throw new AssertException("Unexpected version exception on create");
 			}
 			changeSet = new DataTypeArchiveDBChangeSet(NUM_UNDOS);
-			initManagers(CREATE, TaskMonitorAdapter.DUMMY_MONITOR);
+			initManagers(CREATE, TaskMonitor.DUMMY);
 			propertiesCreate();
 			endTransaction(id, true);
 			clearUndo(false);
 
 			if (folder != null) {
-				folder.createFile(name, this, TaskMonitorAdapter.DUMMY_MONITOR);
+				folder.createFile(name, this, TaskMonitor.DUMMY);
 			}
 
 			success = true;
@@ -153,9 +153,9 @@ public class DataTypeArchiveDB extends DomainObjectAdapterDB
 	public DataTypeArchiveDB(DBHandle dbh, int openMode, TaskMonitor monitor, Object consumer)
 			throws IOException, VersionException, CancelledException {
 
-		super(dbh, "Untitled", 500, 1000, consumer);
+		super(dbh, "Untitled", 500, consumer);
 		if (monitor == null) {
-			monitor = TaskMonitorAdapter.DUMMY_MONITOR;
+			monitor = TaskMonitor.DUMMY;
 		}
 		boolean success = false;
 		try {

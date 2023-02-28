@@ -20,7 +20,7 @@ import java.awt.Graphics;
 import java.awt.event.MouseEvent;
 import java.util.*;
 
-import javax.swing.ImageIcon;
+import javax.swing.Icon;
 import javax.swing.JToolTip;
 import javax.swing.event.ChangeListener;
 
@@ -39,6 +39,7 @@ import ghidra.program.model.address.Address;
 import ghidra.program.model.address.AddressSet;
 import ghidra.program.model.listing.Program;
 import ghidra.program.util.ProgramLocation;
+import ghidra.util.ColorUtils.ColorBlender;
 import ghidra.util.datastruct.*;
 import ghidra.util.exception.AssertException;
 import ghidra.util.task.SwingUpdateManager;
@@ -135,10 +136,9 @@ public class MarkerManager implements MarkerService {
 	@Override
 	public MarkerSet createPointMarker(String name, String markerDescription, Program program,
 			int priority, boolean showMarkers, boolean showNavigation, boolean colorBackground,
-			Color color, ImageIcon icon) {
-		MarkerSetImpl markers =
-			new PointMarkerSet(this, name, markerDescription, priority, showMarkers,
-				showNavigation, colorBackground, color, icon, program);
+			Color color, Icon icon) {
+		MarkerSetImpl markers = new PointMarkerSet(this, name, markerDescription, priority,
+			showMarkers, showNavigation, colorBackground, color, icon, program);
 		insertMarkers(markers, program);
 		return markers;
 	}
@@ -146,10 +146,9 @@ public class MarkerManager implements MarkerService {
 	@Override
 	public MarkerSet createPointMarker(String name, String markerDescription, Program program,
 			int priority, boolean showMarkers, boolean showNavigation, boolean colorBackground,
-			Color color, ImageIcon icon, boolean isPreferred) {
-		MarkerSetImpl markers =
-			new PointMarkerSet(this, name, markerDescription, priority, showMarkers,
-				showNavigation, colorBackground, color, icon, isPreferred, program);
+			Color color, Icon icon, boolean isPreferred) {
+		MarkerSetImpl markers = new PointMarkerSet(this, name, markerDescription, priority,
+			showMarkers, showNavigation, colorBackground, color, icon, isPreferred, program);
 		insertMarkers(markers, program);
 		return markers;
 	}
@@ -305,13 +304,13 @@ public class MarkerManager implements MarkerService {
 
 	List<MarkerSetImpl> copyMarkerSets(Program program) {
 		MarkerSetCacheEntry entry = markerSetCache.get(program);
-		return entry == null ? List.of() : entry.copyList();
+		return entry == null ? Collections.emptyList() : entry.copyList();
 	}
 
 	/**
 	 * Call to signal that the markers for a given program have changed in some way, such as being
 	 * removed, changing colors or the active state being changed
-	 * 
+	 *
 	 * @param p the program associated with the markers
 	 */
 	void markersChanged(Program p) {
@@ -395,6 +394,13 @@ public class MarkerManager implements MarkerService {
 	}
 
 	@Override
+	public boolean isActiveMarkerForGroup(String groupName, MarkerSet markerSet, Program program) {
+		Map<Program, MarkerSetImpl> markersByProgram = programMarkersByGroup.get(groupName);
+		MarkerSetImpl previousMarkers = markersByProgram.get(program);
+		return markerSet == previousMarkers;
+	}
+
+	@Override
 	public void removeMarkerForGroup(String groupName, MarkerSet markers, Program program) {
 		Map<Program, MarkerSetImpl> markersByProgram = programMarkersByGroup.get(groupName);
 		MarkerSet previousMarkers = markersByProgram.get(program);
@@ -411,7 +417,7 @@ public class MarkerManager implements MarkerService {
 	}
 
 	private Color getBackgroundColor(Program program, MarkerSetCacheEntry entry, Address address) {
-		return entry.getBackgroundColor(address);
+		return entry == null ? null : entry.getBackgroundColor(address);
 	}
 
 	public GoToService getGoToService() {
@@ -486,6 +492,7 @@ public class MarkerManager implements MarkerService {
 	private static class MarkerSetCacheEntry {
 		private final List<MarkerSetImpl> markerSets = new ArrayList<>();
 		private final AddressColorCache colorCache = new AddressColorCache();
+		private final ColorBlender blender = new ColorBlender();
 
 		private final MarkerSetCache cache;
 		private final Program program;
@@ -577,15 +584,16 @@ public class MarkerManager implements MarkerService {
 			if (colorCache.containsKey(address)) {
 				return colorCache.get(address);
 			}
-			for (MarkerSetImpl markers : IterableUtils.reversedIterable(markerSets)) {
+			blender.clear();
+			for (MarkerSetImpl markers : markerSets) {
 				if (markers.isActive() && markers.isColoringBackground() &&
 					markers.contains(address)) {
-					Color color = markers.getMarkerColor();
-					colorCache.put(address, color);
-					return color;
+					blender.add(markers.getMarkerColor());
 				}
 			}
-			return null;
+			Color color = blender.getColor(null);
+			colorCache.put(address, color);
+			return color;
 		}
 
 		List<String> getTooltipLines(int y, int x, Address minAddr, Address maxAddr) {

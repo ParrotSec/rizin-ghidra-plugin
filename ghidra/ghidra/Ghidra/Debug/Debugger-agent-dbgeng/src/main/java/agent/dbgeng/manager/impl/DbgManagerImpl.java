@@ -47,6 +47,8 @@ import agent.dbgeng.model.iface2.DbgModelTargetObject;
 import agent.dbgeng.model.iface2.DbgModelTargetThread;
 import ghidra.async.*;
 import ghidra.comm.util.BitmaskSet;
+import ghidra.dbg.target.TargetLauncher.CmdLineParser;
+import ghidra.dbg.target.TargetLauncher.TargetCmdLineLauncher;
 import ghidra.dbg.target.TargetObject;
 import ghidra.dbg.util.HandlerMap;
 import ghidra.lifecycle.Internal;
@@ -116,6 +118,7 @@ public class DbgManagerImpl implements DbgManager {
 	private DbgThread eventThread;
 	private volatile boolean waiting = false;
 	private boolean kernelMode = false;
+	private boolean altMemoryQuery = false;
 	private boolean ignoreEventThread = false;
 	private CompletableFuture<String> continuation;
 	private long processCount = 0;
@@ -139,11 +142,20 @@ public class DbgManagerImpl implements DbgManager {
 	}
 
 	public DbgThreadImpl getThreadComputeIfAbsent(DebugThreadId id, DbgProcessImpl process,
-			int tid) {
+			int tid, boolean fire) {
 		synchronized (threads) {
-			if (!threads.containsKey(id)) {
-				DbgThreadImpl thread = new DbgThreadImpl(this, process, id, tid);
-				thread.add();
+			if (threads.containsKey(id)) {
+				DbgThreadImpl existingThread = threads.get(id);
+				if (existingThread.getTid() == tid) {
+					return existingThread;
+				}
+			}
+			DbgThreadImpl thread = new DbgThreadImpl(this, process, id, tid);
+			thread.add();
+			if (fire) {
+				Causes cause = DbgCause.Causes.UNCLAIMED;
+				getEventListeners().fire.threadCreated(thread, cause);
+				getEventListeners().fire.threadSelected(thread, null, cause);
 			}
 			return threads.get(id);
 		}
@@ -208,11 +220,18 @@ public class DbgManagerImpl implements DbgManager {
 		}
 	}
 
-	public DbgProcessImpl getProcessComputeIfAbsent(DebugProcessId id, int pid) {
+	public DbgProcessImpl getProcessComputeIfAbsent(DebugProcessId id, int pid, boolean fire) {
 		synchronized (processes) {
-			if (!processes.containsKey(id)) {
-				DbgProcessImpl process = new DbgProcessImpl(this, id, pid);
-				process.add();
+			if (processes.containsKey(id)) {
+				DbgProcessImpl existingProc = processes.get(id);
+				if (existingProc.getPid() == pid) {
+					return existingProc;
+				}
+			}
+			DbgProcessImpl process = new DbgProcessImpl(this, id, pid);
+			process.add();
+			if (fire) {
+				getEventListeners().fire.processAdded(process, DbgCause.Causes.UNCLAIMED);
 			}
 			return processes.get(id);
 		}
@@ -245,11 +264,14 @@ public class DbgManagerImpl implements DbgManager {
 		}
 	}
 
-	public DbgSessionImpl getSessionComputeIfAbsent(DebugSessionId id) {
+	public DbgSessionImpl getSessionComputeIfAbsent(DebugSessionId id, boolean fire) {
 		synchronized (sessions) {
 			if (!sessions.containsKey(id) && id.id >= 0) {
 				DbgSessionImpl session = new DbgSessionImpl(this, id);
 				session.add();
+				if (fire) {
+					getEventListeners().fire.sessionAdded(session, DbgCause.Causes.UNCLAIMED);
+				}
 			}
 			return sessions.get(id);
 		}
@@ -406,10 +428,12 @@ public class DbgManagerImpl implements DbgManager {
 		//TODO: server.terminate();
 		engThread.execute(100, dbgeng -> {
 			Msg.debug(this, "Disconnecting DebugClient from session");
-			dbgeng.endSession(DebugEndSessionFlags.DEBUG_END_DISCONNECT);
+			dbgeng.endSession(DebugEndSessionFlags.DEBUG_END_PASSIVE);
 			dbgeng.setOutputCallbacks(null);
+			dbgeng.setEventCallbacks(null);
+			dbgeng.setInputCallbacks(null);
+			engThread.shutdown();
 		});
-		engThread.shutdown();
 		try {
 			engThread.awaitTermination(5000, TimeUnit.MILLISECONDS);
 		}
@@ -633,11 +657,11 @@ public class DbgManagerImpl implements DbgManager {
 		lastEventInformation = control.getLastEventInformation();
 		lastEventInformation.setSession(esid);
 		lastEventInformation.setExecutingProcessorType(execType);
-		currentSession = eventSession = getSessionComputeIfAbsent(esid);
+		currentSession = eventSession = getSessionComputeIfAbsent(esid, true);
 		currentProcess =
-			eventProcess = getProcessComputeIfAbsent(epid, so.getCurrentProcessSystemId());
+			eventProcess = getProcessComputeIfAbsent(epid, so.getCurrentProcessSystemId(), true);
 		currentThread = eventThread = getThreadComputeIfAbsent(etid, (DbgProcessImpl) eventProcess,
-			so.getCurrentThreadSystemId());
+			so.getCurrentThreadSystemId(), false);
 		if (eventThread != null) {
 			((DbgThreadImpl) eventThread).setInfo(lastEventInformation);
 		}
@@ -712,7 +736,7 @@ public class DbgManagerImpl implements DbgManager {
 		DebugThreadId eventId = updateState();
 		DbgProcessImpl process = getCurrentProcess();
 		int tid = so.getCurrentThreadSystemId();
-		DbgThreadImpl thread = getThreadComputeIfAbsent(eventId, process, tid);
+		DbgThreadImpl thread = getThreadComputeIfAbsent(eventId, process, tid, true);
 		getEventListeners().fire.eventSelected(evt, evt.getCause());
 		getEventListeners().fire.threadCreated(thread, DbgCause.Causes.UNCLAIMED);
 		getEventListeners().fire.threadSelected(thread, null, evt.getCause());
@@ -787,7 +811,7 @@ public class DbgManagerImpl implements DbgManager {
 		DebugProcessId id = so.getProcessIdByHandle(handle);
 		//so.setCurrentProcessId(id);
 		int pid = so.getCurrentProcessSystemId();
-		DbgProcessImpl proc = getProcessComputeIfAbsent(id, pid);
+		DbgProcessImpl proc = getProcessComputeIfAbsent(id, pid, true);
 		getEventListeners().fire.eventSelected(evt, evt.getCause());
 		getEventListeners().fire.processAdded(proc, evt.getCause());
 		getEventListeners().fire.processSelected(proc, evt.getCause());
@@ -795,9 +819,9 @@ public class DbgManagerImpl implements DbgManager {
 		handle = info.initialThreadInfo.handle;
 		DebugThreadId idt = so.getThreadIdByHandle(handle);
 		int tid = so.getCurrentThreadSystemId();
-		DbgThreadImpl thread = getThreadComputeIfAbsent(idt, proc, tid);
-		getEventListeners().fire.threadCreated(thread, evt.getCause());
-		getEventListeners().fire.threadSelected(thread, null, evt.getCause());
+		getThreadComputeIfAbsent(idt, proc, tid, true);
+		//getEventListeners().fire.threadCreated(thread, evt.getCause());
+		//getEventListeners().fire.threadSelected(thread, null, evt.getCause());
 
 		//proc.moduleLoaded(info.moduleInfo);
 		//getEventListeners().fire.moduleLoaded(proc, info.moduleInfo, evt.getCause());
@@ -942,7 +966,8 @@ public class DbgManagerImpl implements DbgManager {
 						//System.err.println("RUNNING " + id);
 						dbgState = DbgState.RUNNING;
 						// NB: Needed by GADP variants, but not IN-VM
-						getEventListeners().fire.memoryChanged(currentProcess, 0L, 0, evt.getCause());
+						getEventListeners().fire.memoryChanged(currentProcess, 0L, 0,
+							evt.getCause());
 						processEvent(new DbgRunningEvent(eventThread.getId()));
 					}
 					if (!threads.containsValue(eventThread)) {
@@ -1088,6 +1113,11 @@ public class DbgManagerImpl implements DbgManager {
 			long bptId = evt.getId();
 			if (bptId == DbgEngUtil.DEBUG_ANY_ID.longValue()) {
 				changeBreakpoints();
+				for (DbgBreakpointInfo bptInfo : breakpoints.values()) {
+					if (bptInfo.getProc().equals(currentProcess)) {
+						doBreakpointDeleted(bptInfo.getNumber(), evt.getCause());
+					}
+				}
 			}
 			else {
 				DebugBreakpoint bpt = getControl().getBreakpointById((int) bptId);
@@ -1095,17 +1125,27 @@ public class DbgManagerImpl implements DbgManager {
 					doBreakpointDeleted(bptId, evt.getCause());
 					return;
 				}
-				DbgBreakpointInfo knownBreakpoint = getKnownBreakpoint(bptId);
+				DbgBreakpointInfo knownBreakpoint = breakpoints.get(bptId);
 				if (knownBreakpoint == null) {
 					breakpointInfo = new DbgBreakpointInfo(bpt, getCurrentProcess());
 					if (breakpointInfo.getOffset() != null) {
-						doBreakpointCreated(breakpointInfo, evt.getCause());
+						addKnownBreakpoint(breakpointInfo, false);
+						// NB: we don't want to create this here as the address is 0s
+						//doBreakpointCreated(breakpointInfo, evt.getCause());
 					}
 					return;
 				}
 				breakpointInfo = knownBreakpoint;
+				Long initOffset = breakpointInfo.getOffset();
 				breakpointInfo.setBreakpoint(bpt);
-				doBreakpointModified(breakpointInfo, evt.getCause());
+				if (!breakpointInfo.getOffset().equals(0L)) {
+					if (initOffset.equals(0L)) {
+						doBreakpointCreated(breakpointInfo, evt.getCause());
+					}
+					else {
+						doBreakpointModified(breakpointInfo, evt.getCause());
+					}
+				}
 			}
 		}
 	}
@@ -1128,7 +1168,7 @@ public class DbgManagerImpl implements DbgManager {
 	 */
 	@Internal
 	public void doBreakpointCreated(DbgBreakpointInfo newInfo, DbgCause cause) {
-		addKnownBreakpoint(newInfo, false);
+		addKnownBreakpoint(newInfo, true);
 		getEventListeners().fire.breakpointCreated(newInfo, cause);
 	}
 
@@ -1157,6 +1197,7 @@ public class DbgManagerImpl implements DbgManager {
 			return;
 		}
 		getEventListeners().fire.breakpointDeleted(oldInfo, cause);
+		oldInfo.dispose();
 	}
 
 	protected void doBreakpointModifiedSameLocations(DbgBreakpointInfo newInfo,
@@ -1337,12 +1378,36 @@ public class DbgManagerImpl implements DbgManager {
 
 	@Override
 	public CompletableFuture<?> launch(List<String> args) {
-		return execute(new DbgLaunchProcessCommand(this, args));
+		BitmaskSet<DebugCreateFlags> cf = BitmaskSet.of(DebugCreateFlags.DEBUG_PROCESS);
+		BitmaskSet<DebugEngCreateFlags> ef =
+			BitmaskSet.of(DebugEngCreateFlags.DEBUG_ECREATE_PROCESS_DEFAULT);
+		BitmaskSet<DebugVerifierFlags> vf =
+			BitmaskSet.of(DebugVerifierFlags.DEBUG_VERIFIER_DEFAULT);
+		return execute(new DbgLaunchProcessCommand(this, args,
+			null, null, cf, ef, vf));
 	}
 
 	@Override
-	public CompletableFuture<Void> launch(Map<String, ?> args) {
-		return CompletableFuture.completedFuture(null);
+	public CompletableFuture<Void> launch(Map<String, ?> map) {
+		List<String> args =
+			CmdLineParser.tokenize(TargetCmdLineLauncher.PARAMETER_CMDLINE_ARGS.get(map));
+		String initDir = (String) map.get("dir");
+		String env = (String) map.get("env");
+
+		Integer cfVal = (Integer) map.get("cf");
+		Integer efVal = (Integer) map.get("ef");
+		Integer vfVal = (Integer) map.get("vf");
+		BitmaskSet<DebugCreateFlags> cf =
+			new BitmaskSet<DebugCreateFlags>(DebugCreateFlags.class,
+				cfVal == null ? 1 : cfVal);
+		BitmaskSet<DebugEngCreateFlags> ef =
+			new BitmaskSet<DebugEngCreateFlags>(DebugEngCreateFlags.class,
+				efVal == null ? 0 : efVal);
+		BitmaskSet<DebugVerifierFlags> vf =
+			new BitmaskSet<DebugVerifierFlags>(DebugVerifierFlags.class,
+				vfVal == null ? 0 : vfVal);
+		return execute(new DbgLaunchProcessCommand(this, args,
+			initDir, env, cf, ef, vf)).thenApply(__ -> null);
 	}
 
 	public CompletableFuture<?> openFile(Map<String, ?> args) {
@@ -1483,11 +1548,13 @@ public class DbgManagerImpl implements DbgManager {
 
 	public CompletableFuture<Void> setActiveFrame(DbgThread thread, int index) {
 		currentThread = thread;
+		currentProcess = thread.getProcess();
 		return execute(new DbgSetActiveThreadCommand(this, thread, index));
 	}
 
 	public CompletableFuture<Void> setActiveThread(DbgThread thread) {
 		currentThread = thread;
+		currentProcess = thread.getProcess();
 		return execute(new DbgSetActiveThreadCommand(this, thread, null));
 	}
 
@@ -1599,6 +1666,14 @@ public class DbgManagerImpl implements DbgManager {
 
 	public void setKernelMode(boolean kernelMode) {
 		this.kernelMode = kernelMode;
+	}
+
+	public boolean useAltMemoryQuery() {
+		return altMemoryQuery;
+	}
+
+	public void setAltMemoryQuery(boolean altMemoryQuery) {
+		this.altMemoryQuery = altMemoryQuery;
 	}
 
 	public void setContinuation(CompletableFuture<String> continuation) {

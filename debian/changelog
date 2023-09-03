@@ -1,3 +1,9 @@
+rizin-ghidra-plugin (0.6.0-1parrot1) parrot-updates; urgency=medium
+
+  * New upstream version 0.6.0
+
+ -- Nong Hoang Tu <dmknght@parrotsec.org>  Mon, 04 Sep 2023 05:18:49 +0700
+
 rizin-ghidra-plugin (0.5.0-1parrot1) parrot-updates; urgency=medium
 
   * New upstream version 0.5.0

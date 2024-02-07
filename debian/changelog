@@ -1,3 +1,10 @@
+rizin-ghidra-plugin (0.6.0-1parrot2) lory; urgency=medium
+
+  * New update URL via github's api
+  * Correct search mode for watch file
+
+ -- Nong Hoang Tu <dmknght@parrotsec.org>  Wed, 07 Feb 2024 19:09:44 +0700
+
 rizin-ghidra-plugin (0.6.0-1parrot1) parrot-updates; urgency=medium
 
   * New upstream version 0.6.0

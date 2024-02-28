@@ -17,19 +17,22 @@ package ghidra.app.plugin.core.debug.service.modules;
 
 import java.net.URL;
 import java.util.*;
+import java.util.stream.Collectors;
 
 import ghidra.app.plugin.core.debug.utils.ProgramURLUtils;
-import ghidra.app.services.MapEntry;
+import ghidra.debug.api.modules.MapEntry;
 import ghidra.framework.model.DomainFile;
 import ghidra.framework.model.ProjectData;
 import ghidra.program.model.address.*;
 import ghidra.program.model.listing.Library;
 import ghidra.program.model.listing.Program;
+import ghidra.program.model.mem.MemoryBlock;
 import ghidra.program.model.symbol.ExternalManager;
 import ghidra.program.util.ProgramLocation;
 import ghidra.trace.model.*;
 import ghidra.trace.model.modules.*;
 import ghidra.trace.model.program.TraceProgramView;
+import ghidra.util.ComparatorMath;
 import ghidra.util.Msg;
 
 public enum DebuggerStaticMappingUtils {
@@ -153,41 +156,71 @@ public enum DebuggerStaticMappingUtils {
 		addMapping(fromLoc, toLoc, length, truncateExisting);
 	}
 
-	public static void addIdentityMapping(Trace from, Program toProgram, Lifespan lifespan,
-			boolean truncateExisting) {
-		Map<String, Address> mins = new HashMap<>();
-		Map<String, Address> maxs = new HashMap<>();
-		for (AddressRange range : toProgram.getMemory().getAddressRanges()) {
-			mins.compute(range.getAddressSpace().getName(), (n, min) -> {
-				Address can = range.getMinAddress();
-				if (min == null || can.compareTo(min) < 0) {
-					return can;
-				}
-				return min;
-			});
-			maxs.compute(range.getAddressSpace().getName(), (n, max) -> {
-				Address can = range.getMaxAddress();
-				if (max == null || can.compareTo(max) > 0) {
-					return can;
-				}
-				return max;
-			});
+	public static class Extrema {
+		private Address min = null;
+		private Address max = null;
+
+		public void consider(AddressRange range) {
+			min = min == null ? range.getMinAddress()
+					: ComparatorMath.cmin(min, range.getMinAddress());
+			max = max == null ? range.getMaxAddress()
+					: ComparatorMath.cmax(max, range.getMaxAddress());
 		}
-		for (String name : mins.keySet()) {
-			AddressRange range = clippedRange(from, name, mins.get(name).getOffset(),
-				maxs.get(name).getOffset());
-			if (range == null) {
+
+		public Address getMin() {
+			return min;
+		}
+
+		public Address getMax() {
+			return max;
+		}
+
+		public long getLength() {
+			return max.subtract(min) + 1;
+		}
+	}
+
+	public static boolean isReal(MemoryBlock block) {
+		return block.isLoaded() && !block.isOverlay() && !block.isExternalBlock();
+	}
+
+	public static void addIdentityMapping(Trace from, Program toProgram, Lifespan lifespan,
+			boolean truncateExisting) throws TraceConflictedMappingException {
+		AddressSet failures = new AddressSet();
+		Set<TraceStaticMapping> conflicts = new HashSet<>();
+		Map<AddressSpace, Extrema> extremaBySpace = new HashMap<>();
+		for (MemoryBlock block : toProgram.getMemory().getBlocks()) {
+			if (!isReal(block)) {
+				continue;
+			}
+			AddressRange range = new AddressRangeImpl(block.getStart(), block.getEnd());
+			extremaBySpace.computeIfAbsent(range.getAddressSpace(), s -> new Extrema())
+					.consider(range);
+		}
+
+		for (Extrema extrema : extremaBySpace.values()) {
+			AddressRange fromRange =
+				clippedRange(from, extrema.getMin().getAddressSpace().getName(),
+					extrema.getMin().getOffset(), extrema.getMax().getOffset());
+			if (fromRange == null) {
 				continue;
 			}
 			try {
-				addMapping(new DefaultTraceLocation(from, null, lifespan, range.getMinAddress()),
-					new ProgramLocation(toProgram, mins.get(name)), range.getLength(),
+				addMapping(
+					new DefaultTraceLocation(from, null, lifespan, fromRange.getMinAddress()),
+					new ProgramLocation(toProgram, extrema.getMin()), fromRange.getLength(),
 					truncateExisting);
 			}
 			catch (TraceConflictedMappingException e) {
+				failures.add(fromRange);
+				conflicts.addAll(e.getConflicts());
 				Msg.error(DebuggerStaticMappingUtils.class,
-					"Could not add identity mapping " + range + ": " + e.getMessage());
+					"Could not add identity mapping " + fromRange + ": " + e.getMessage());
 			}
+		}
+		if (!failures.isEmpty()) {
+			throw new TraceConflictedMappingException("Conflicting mappings for " + failures,
+				conflicts);
 		}
 	}
 
@@ -205,5 +238,67 @@ public enum DebuggerStaticMappingUtils {
 			return new AddressRangeImpl(space.getAddress(min), spaceMax);
 		}
 		return new AddressRangeImpl(space.getAddress(min), space.getAddress(max));
+	}
+
+	/**
+	 * Parse the final file name from the given URL.
+	 * 
+	 * <p>
+	 * This is used when listing the "image" name for mappings, since displaying a full URL would
+	 * probably clutter the table. This generally matches the "program name," but in certain cases
+	 * may not.
+	 * 
+	 * @param staticProgramURL the URL of the static program image
+	 * @return the piece after the final "/"
+	 */
+	public static String getImageName(URL staticProgramURL) {
+		String[] parts = staticProgramURL.toExternalForm().split("/");
+		return parts[parts.length - 1];
+	}
+
+	/**
+	 * Compute a string suitable for displaying the mapped module names for a given range
+	 * 
+	 * <p>
+	 * Ideally, the entire range is covered by a single mapping entry. In that case, the "image
+	 * name" (see {@link #getImageName(URL)}) for that one mapping is returned. If a single mapping
+	 * is found, but it only partially covers the given range, an asterisk is appended. If no
+	 * mappings are found, the empty string is returned. If multiple mappings are found, they are
+	 * each listed alphabetically. No asterisk is displayed in the case of multiple images, since
+	 * it's implied that none cover the entire range.
+	 * 
+	 * @param trace the trace whose mappings to query
+	 * @param snap the relevant snapshot
+	 * @param range the address range to consider
+	 * @return the names of any mapped images
+	 */
+	public static String computeMappedFiles(Trace trace, long snap, AddressRange range) {
+		List<TraceStaticMapping> mappings = List.copyOf(
+			trace.getStaticMappingManager().findAllOverlapping(range, Lifespan.at(snap)));
+		if (mappings.isEmpty()) {
+			return "";
+		}
+		if (mappings.size() == 1) {
+			TraceStaticMapping single = mappings.get(0);
+			AddressRange mappedRange = single.getTraceAddressRange();
+			if (mappedRange.contains(range.getMinAddress()) &&
+				mappedRange.contains(range.getMaxAddress())) {
+				return getImageName(single.getStaticProgramURL());
+			}
+			return getImageName(single.getStaticProgramURL()) + "*";
+		}
+		/**
+		 * Its possible multiple mappings to the same image are at play. This would happen if the
+		 * user is mapping by sections instead of modules.
+		 */
+		List<String> names = mappings.stream()
+				.map(m -> getImageName(m.getStaticProgramURL()))
+				.sorted()
+				.distinct()
+				.toList();
+		if (names.size() == 1) {
+			return names.get(0) + "*";
+		}
+		return names.stream().collect(Collectors.joining(","));
 	}
 }

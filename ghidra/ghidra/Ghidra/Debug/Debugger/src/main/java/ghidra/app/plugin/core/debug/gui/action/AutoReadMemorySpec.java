@@ -15,16 +15,15 @@
  */
 package ghidra.app.plugin.core.debug.gui.action;
 
-import java.util.Map;
-import java.util.TreeMap;
+import java.util.*;
 import java.util.concurrent.CompletableFuture;
 
 import javax.swing.Icon;
 import javax.swing.event.ChangeEvent;
 import javax.swing.event.ChangeListener;
 
-import ghidra.app.plugin.core.debug.DebuggerCoordinates;
 import ghidra.app.plugin.core.debug.utils.MiscellaneousUtils;
+import ghidra.debug.api.tracemgr.DebuggerCoordinates;
 import ghidra.framework.options.SaveState;
 import ghidra.framework.plugintool.AutoConfigState.ConfigFieldCodec;
 import ghidra.framework.plugintool.PluginTool;
@@ -34,7 +33,7 @@ import ghidra.util.classfinder.ExtensionPoint;
 
 public interface AutoReadMemorySpec extends ExtensionPoint {
 	class Private {
-		private final Map<String, AutoReadMemorySpec> specsByName = new TreeMap<>();
+		private final Map<String, AutoReadMemorySpec> specsByName = new HashMap<>();
 		private final ChangeListener classListener = this::classesChanged;
 
 		private Private() {
@@ -72,7 +71,7 @@ public interface AutoReadMemorySpec extends ExtensionPoint {
 
 	static Map<String, AutoReadMemorySpec> allSpecs() {
 		synchronized (PRIVATE) {
-			return Map.copyOf(PRIVATE.specsByName);
+			return new TreeMap<>(PRIVATE.specsByName);
 		}
 	}
 

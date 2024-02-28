@@ -16,11 +16,13 @@
 /// \file printc.hh
 /// \brief Classes to support the c-language back-end of the decompiler
 
-#ifndef __PRINTC__
-#define __PRINTC__
+#ifndef __PRINTC_HH__
+#define __PRINTC_HH__
 
 #include "printlanguage.hh"
 #include "comment.hh"
+
+namespace ghidra {
 
 class FuncProto;
 class JumpTable;
@@ -161,12 +163,12 @@ protected:
   void emitSymbolScope(const Symbol *symbol);			///< Emit tokens resolving a symbol's scope
   virtual void pushTypeStart(const Datatype *ct,bool noident);	///< Push part of a data-type declaration onto the RPN stack, up to the identifier
   virtual void pushTypeEnd(const Datatype *ct);			///< Push the tail ends of a data-type declaration onto the RPN stack
-  void pushBoolConstant(uintb val,const TypeBase *ct,const Varnode *vn,
-			  const PcodeOp *op);
-  void pushCharConstant(uintb val,const Datatype *ct,const Varnode *vn,
-			  const PcodeOp *op);
-  void pushEnumConstant(uintb val,const TypeEnum *ct,const Varnode *vn,
-			  const PcodeOp *op);
+  void pushBoolConstant(uintb val,const TypeBase *ct,tagtype tag,const Varnode *vn,
+			const PcodeOp *op);
+  void pushCharConstant(uintb val,const Datatype *ct,tagtype tag,const Varnode *vn,
+			const PcodeOp *op);
+  void pushEnumConstant(uintb val,const TypeEnum *ct,tagtype tag,const Varnode *vn,
+			const PcodeOp *op);
   virtual bool pushPtrCharConstant(uintb val,const TypePointer *ct,const Varnode *vn,
 				   const PcodeOp *op);
   bool pushPtrCodeConstant(uintb val,const TypePointer *ct,const Varnode *vn,
@@ -174,6 +176,7 @@ protected:
   virtual bool doEmitWideCharPrefix(void) const;
   
   bool checkArrayDeref(const Varnode *vn) const;	///< Determine whether a LOAD/STORE expression requires pointer '*' syntax
+  bool checkAddressOfCast(const PcodeOp *op) const;	///< Check if CAST can be printed as an '&'
   void emitStructDefinition(const TypeStruct *ct);	///< Emit the definition of a \e structure data-type
   void emitEnumDefinition(const TypeEnum *ct);		///< Emit the definition of an \e enumeration data-type
   void emitPrototypeOutput(const FuncProto *proto,const Funcdata *fd);	///< Emit the output data-type of a function prototype
@@ -198,10 +201,10 @@ protected:
   bool printCharacterConstant(ostream &s,const Address &addr,Datatype *charType) const;
   int4 getHiddenThisSlot(const PcodeOp *op,FuncProto *fc);	///< Get position of "this" pointer needing to be hidden
   void resetDefaultsPrintC(void);			///< Set default values for options specific to PrintC
-  virtual void pushConstant(uintb val,const Datatype *ct,
+  virtual void pushConstant(uintb val,const Datatype *ct,tagtype tag,
 			    const Varnode *vn,const PcodeOp *op);
   virtual bool pushEquate(uintb val,int4 sz,const EquateSymbol *sym,
-			    const Varnode *vn,const PcodeOp *op);
+			  const Varnode *vn,const PcodeOp *op);
   virtual void pushAnnotation(const Varnode *vn,const PcodeOp *op);
   virtual void pushSymbol(const Symbol *sym,const Varnode *vn,const PcodeOp *op);
   virtual void pushUnnamedLocation(const Address &addr,
@@ -211,10 +214,10 @@ protected:
   virtual void pushMismatchSymbol(const Symbol *sym,int4 off,int4 sz,
 				  const Varnode *vn,const PcodeOp *op);
   virtual void pushImpliedField(const Varnode *vn,const PcodeOp *op);
-  virtual void push_integer(uintb val,int4 sz,bool sign,
+  virtual void push_integer(uintb val,int4 sz,bool sign,tagtype tag,
 			    const Varnode *vn,
 			    const PcodeOp *op);
-  virtual void push_float(uintb val,int4 sz,const Varnode *vn,
+  virtual void push_float(uintb val,int4 sz,tagtype tag,const Varnode *vn,
 			  const PcodeOp *op);
   virtual void printUnicode(ostream &s,int4 onechar) const;
   virtual void pushType(const Datatype *ct);
@@ -337,6 +340,7 @@ public:
   virtual void opInsertOp(const PcodeOp *op);
   virtual void opExtractOp(const PcodeOp *op);
   virtual void opPopcountOp(const PcodeOp *op) { opFunc(op); }
+  virtual void opLzcountOp(const PcodeOp *op) { opFunc(op); }
 };
 
 /// \brief Set of print commands for displaying an open brace '{' and setting a new indent level
@@ -363,4 +367,5 @@ inline void PrintC::pushTypePointerRel(const PcodeOp *op)
   pushAtom(Atom(typePointerRelToken,optoken,EmitMarkup::funcname_color,op));
 }
 
+} // End namespace ghidra
 #endif

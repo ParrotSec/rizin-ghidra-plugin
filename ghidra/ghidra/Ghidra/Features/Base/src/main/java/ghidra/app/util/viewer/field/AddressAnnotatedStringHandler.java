@@ -56,7 +56,7 @@ public class AddressAnnotatedStringHandler implements AnnotatedStringHandler {
 
 		String addressText = address.toString();
 		if (text.length > 2) { // address and display text
-			StringBuffer buffer = new StringBuffer();
+			StringBuilder buffer = new StringBuilder();
 			for (int i = 2; i < text.length; i++) {
 				buffer.append(text[i]).append(" ");
 			}
@@ -96,8 +96,8 @@ public class AddressAnnotatedStringHandler implements AnnotatedStringHandler {
 			return goToService.goTo(sourceNavigatable, address);
 		}
 
-		Msg.showInfo(getClass(), null,
-			"No address: " + addressText, "Unable to locate address \"" + addressText + "\"");
+		Msg.showInfo(getClass(), null, "No address: " + addressText,
+			"Unable to locate address \"" + addressText + "\"");
 		return false;
 	}
 
@@ -109,6 +109,11 @@ public class AddressAnnotatedStringHandler implements AnnotatedStringHandler {
 	@Override
 	public String getPrototypeString() {
 		return "{@address 0x00}";
+	}
+
+	@Override
+	public String getPrototypeString(String displayText) {
+		return "{@address " + displayText.trim() + "}";
 	}
 
 }

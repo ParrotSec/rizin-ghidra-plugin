@@ -16,6 +16,8 @@
 #include "fspec.hh"
 #include "funcdata.hh"
 
+namespace ghidra {
+
 AttributeId ATTRIB_CUSTOM = AttributeId("custom",114);
 AttributeId ATTRIB_DOTDOTDOT = AttributeId("dotdotdot",115);
 AttributeId ATTRIB_EXTENSION = AttributeId("extension",116);
@@ -408,8 +410,9 @@ int4 ParamEntry::getSlot(const Address &addr,int4 skip) const
 /// Return an invalid address if the size is too small or if there are not enough slots left.
 /// \param slotnum is a reference to used slots (which will be updated)
 /// \param sz is the size of the parameter to allocated
+/// \param typeAlign is the required byte alignment for the parameter
 /// \return the address of the new parameter (or an invalid address)
-Address ParamEntry::getAddrBySlot(int4 &slotnum,int4 sz) const
+Address ParamEntry::getAddrBySlot(int4 &slotnum,int4 sz,int4 typeAlign) const
 
 {
   Address res;			// Start with an invalid result
@@ -427,6 +430,11 @@ Address ParamEntry::getAddrBySlot(int4 &slotnum,int4 sz) const
     }
   }
   else {
+    if (typeAlign > alignment) {
+      int4 tmp = (slotnum * alignment) % typeAlign;
+      if (tmp != 0)
+	slotnum += (typeAlign - tmp) / alignment;	// Waste slots to achieve typeAlign
+    }
     int4 slotsused = sz / alignment; // How many slots does a -sz- byte object need
     if ( (sz % alignment) != 0)
       slotsused += 1;
@@ -655,7 +663,7 @@ Address ParamListStandard::assignAddress(const Datatype *tp,vector<int4> &status
     if ((curEntry.getType() != TYPE_UNKNOWN) && tp->getMetatype() != curEntry.getType())
       continue;			// Wrong type
 
-    Address res = curEntry.getAddrBySlot(status[grp],tp->getSize());
+    Address res = curEntry.getAddrBySlot(status[grp],tp->getAlignSize(),tp->getAlignment());
     if (res.isInvalid()) continue; // If -tp- doesn't fit an invalid address is returned
     if (curEntry.isExclusion()) {
       const vector<int4> &groupSet(curEntry.getAllGroups());
@@ -780,7 +788,7 @@ void ParamListStandard::buildTrialMap(ParamActive *active) const
 	continue;
       int4 sz = curentry->isExclusion() ? curentry->getSize() : curentry->getAlign();
       int4 nextslot = 0;
-      Address addr = curentry->getAddrBySlot(nextslot,sz);
+      Address addr = curentry->getAddrBySlot(nextslot,sz,1);
       int4 trialpos = active->getNumTrials();
       active->registerTrial(addr,sz);
       ParamTrial &paramtrial(active->getTrial(trialpos));
@@ -811,7 +819,7 @@ void ParamListStandard::buildTrialMap(ParamActive *active) const
       for(int4 j=0;j<slotlist.size();++j) {
 	if (slotlist[j] == 0) {
 	  int4 nextslot = j;	// Make copy of j, so that getAddrBySlot can change it
-	  Address addr = curentry->getAddrBySlot(nextslot,curentry->getAlign());
+	  Address addr = curentry->getAddrBySlot(nextslot,curentry->getAlign(),1);
 	  int4 trialpos = active->getNumTrials();
 	  active->registerTrial(addr,curentry->getAlign());
 	  ParamTrial &paramtrial(active->getTrial(trialpos));
@@ -4552,6 +4560,23 @@ void FuncProto::decode(Decoder &decoder,Architecture *glb)
   updateThisPointer();
 }
 
+/// \brief Add a an input parameter that will resolve to the current stack offset for \b this call site
+///
+/// A LOAD from a free reference to the \e spacebase pointer of the given AddrSpace is created and
+/// its output is added as a parameter to the call.  Later the LOAD should resolve to a COPY from
+/// a Varnode in the AddrSpace, whose offset is then the current offset.
+/// \param data is the function where the LOAD is created
+/// \param spacebase is the given (stack) AddrSpace
+void FuncCallSpecs::createPlaceholder(Funcdata &data,AddrSpace *spacebase)
+
+{
+  int4 slot = op->numInput();
+  Varnode *loadval = data.opStackLoad(spacebase,0,1,op,(Varnode *)0,false);
+  data.opInsertInput(op,loadval,slot);
+  setStackPlaceholderSlot(slot);
+  loadval->setSpacebasePlaceholder();
+}
+
 /// \brief Calculate the stack offset of \b this call site
 ///
 /// The given Varnode must be the input to the CALL in the \e placeholder slot
@@ -4575,8 +4600,7 @@ void FuncCallSpecs::resolveSpacebaseRelative(Funcdata &data,Varnode *phvn)
 
   if (stackPlaceholderSlot >= 0) {
     if (op->getIn(stackPlaceholderSlot) == phvn) {
-      data.opRemoveInput(op,stackPlaceholderSlot);
-      clearStackPlaceholderSlot();
+      abortSpacebaseRelative(data);
       return;
     }
   }
@@ -4608,8 +4632,12 @@ void FuncCallSpecs::abortSpacebaseRelative(Funcdata &data)
 
 {
   if (stackPlaceholderSlot >= 0) {
+    Varnode *vn = op->getIn(stackPlaceholderSlot);
     data.opRemoveInput(op,stackPlaceholderSlot);
     clearStackPlaceholderSlot();
+    // Remove the op producing the placeholder as well
+    if (vn->hasNoDescend() && vn->getSpace()->getType() == IPTR_INTERNAL && vn->isWritten())
+      data.opDestroy(vn->getDef());
   }
 }
 
@@ -4636,6 +4664,7 @@ FuncCallSpecs::FuncCallSpecs(PcodeOp *call_op)
   isinputactive = false;
   isoutputactive = false;
   isbadjumptable = false;
+  isstackoutputlock = false;
 }
 
 void FuncCallSpecs::setFuncdata(Funcdata *f)
@@ -4646,8 +4675,8 @@ void FuncCallSpecs::setFuncdata(Funcdata *f)
   fd = f;
   if (fd != (Funcdata *)0) {
     entryaddress = fd->getAddress();
-    if (fd->getName().size() != 0)
-      name = fd->getName();
+    if (fd->getDisplayName().size() != 0)
+      name = fd->getDisplayName();
   }
 }
 
@@ -4781,21 +4810,23 @@ PcodeOp *FuncCallSpecs::transferLockedOutputParam(ProtoParameter *param)
   return (PcodeOp *)0;
 }
 
-/// \brief List and/or create a Varnode for each input parameter of \b this prototype
+/// \brief List and/or create a Varnode for each input parameter of matching a source prototype
 ///
-/// Varnodes will be passed back in order that match current input parameters.
+/// Varnodes are taken for current trials associated with \b this call spec.
+/// Varnodes will be passed back in the order that they match the source input parameters.
 /// A NULL Varnode indicates a stack parameter. Varnode dimensions may not match
 /// parameter dimensions exactly.
 /// \param newinput will hold the resulting list of Varnodes
+/// \param source is the source prototype
 /// \return \b false only if the list needs to indicate stack variables and there is no stack-pointer placeholder
-bool FuncCallSpecs::transferLockedInput(vector<Varnode *> &newinput)
+bool FuncCallSpecs::transferLockedInput(vector<Varnode *> &newinput,const FuncProto &source)
 
 {
   newinput.push_back(op->getIn(0)); // Always keep the call destination address
-  int4 numparams = numParams();
+  int4 numparams = source.numParams();
   Varnode *stackref = (Varnode *)0;
   for(int4 i=0;i<numparams;++i) {
-    int4 reuse = transferLockedInputParam(getParam(i));
+    int4 reuse = transferLockedInputParam(source.getParam(i));
     if (reuse == 0) return false;
     if (reuse > 0)
       newinput.push_back(op->getIn(reuse));
@@ -4810,17 +4841,18 @@ bool FuncCallSpecs::transferLockedInput(vector<Varnode *> &newinput)
   return true;
 }
 
-/// \brief Pass back the Varnode needed to match the output parameter (return value)
+/// \brief Pass back the Varnode needed to match the output parameter (return value) of a source prototype
 ///
-/// Search for the Varnode matching the current output parameter and pass
+/// Search for the Varnode matching the output parameter and pass
 /// it back. The dimensions of the Varnode may not exactly match the return value.
-/// If the return value is e void, a NULL is passed back.
+/// If the return value is \e void, a NULL is passed back.
 /// \param newoutput will hold the passed back Varnode
+/// \param source is the source prototype
 /// \return \b true if the passed back value is accurate
-bool FuncCallSpecs::transferLockedOutput(Varnode *&newoutput)
+bool FuncCallSpecs::transferLockedOutput(Varnode *&newoutput,const FuncProto &source)
 
 {
-  ProtoParameter *param = getOutput();
+  ProtoParameter *param = source.getOutput();
   if (param->getType()->getMetatype() == TYPE_VOID) {
     newoutput = (Varnode *)0;
     return true;
@@ -5076,16 +5108,17 @@ bool FuncCallSpecs::lateRestriction(const FuncProto &restrictedProto,vector<Varn
   }
 
   if (!isCompatible(restrictedProto)) return false;
-  copy(restrictedProto);		// Convert ourselves to restrictedProto
-  //  if (!isInputLocked()) return false;
-  if (isDotdotdot() && (!isinputactive)) return false;
+  if (restrictedProto.isDotdotdot() && (!isinputactive)) return false;
 
-  // Redo all the varnode inputs (if possible)
-  if (isInputLocked())
-    if (!transferLockedInput(newinput)) return false;
-  // Redo all the varnode outputs (if possible)
-  if (isOutputLocked())
-    if (!transferLockedOutput(newoutput)) return false;
+  if (restrictedProto.isInputLocked()) {
+    if (!transferLockedInput(newinput,restrictedProto))		// Redo all the varnode inputs (if possible)
+      return false;
+  }
+  if (restrictedProto.isOutputLocked()) {
+    if (!transferLockedOutput(newoutput,restrictedProto))	// Redo all the varnode outputs (if possible)
+      return false;
+  }
+  copy(restrictedProto);		// Convert ourselves to restrictedProto
 
   return true;
 }
@@ -5104,7 +5137,7 @@ void FuncCallSpecs::deindirect(Funcdata &data,Funcdata *newfd)
 
 {
   entryaddress = newfd->getAddress();
-  name = newfd->getName();
+  name = newfd->getDisplayName();
   fd = newfd;
 
   Varnode *vn = data.newVarnodeCallSpecs(this);
@@ -5623,3 +5656,5 @@ void FuncCallSpecs::countMatchingCalls(const vector<FuncCallSpecs *> &qlst)
   for(;lastChange<i;++lastChange)
     copyList[lastChange]->matchCallCount = num;
 }
+
+} // End namespace ghidra

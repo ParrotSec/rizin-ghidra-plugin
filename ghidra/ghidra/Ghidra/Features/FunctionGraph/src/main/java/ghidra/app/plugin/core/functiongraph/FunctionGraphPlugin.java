@@ -21,6 +21,7 @@ import javax.swing.Icon;
 
 import org.jdom.Element;
 
+import docking.options.OptionsService;
 import docking.tool.ToolConstants;
 import generic.theme.GIcon;
 import ghidra.GhidraOptions;
@@ -38,7 +39,6 @@ import ghidra.framework.model.DomainFile;
 import ghidra.framework.options.*;
 import ghidra.framework.plugintool.PluginInfo;
 import ghidra.framework.plugintool.PluginTool;
-import ghidra.framework.plugintool.util.OptionsService;
 import ghidra.framework.plugintool.util.PluginStatus;
 import ghidra.graph.viewer.options.VisualGraphOptions;
 import ghidra.program.model.listing.Program;
@@ -61,7 +61,7 @@ public class FunctionGraphPlugin extends ProgramPlugin implements OptionsChangeL
 	static final String OPTIONS_NAME_PATH =
 		ToolConstants.GRAPH_OPTIONS + Options.DELIMITER + FUNCTION_GRAPH_NAME;
 
-	static final Icon ICON = new GIcon("icon.functiongraph.action.provider");
+	static final Icon ICON = new GIcon("icon.plugin.functiongraph.action.provider");
 
 	private static final String USER_DEFINED_FORMAT_CONFIG_NAME = "USER_DEFINED_FORMAT_MANAGER";
 

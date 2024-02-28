@@ -21,7 +21,9 @@ import java.util.*;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import db.Transaction;
 import ghidra.app.plugin.core.debug.service.modules.DebuggerStaticMappingUtils;
+import ghidra.app.plugin.core.debug.service.modules.DebuggerStaticMappingUtils.Extrema;
 import ghidra.app.services.DebuggerEmulationService;
 import ghidra.dbg.target.*;
 import ghidra.dbg.target.schema.TargetObjectSchema;
@@ -42,7 +44,6 @@ import ghidra.trace.model.target.TraceObjectKeyPath;
 import ghidra.trace.model.thread.*;
 import ghidra.trace.model.time.TraceSnapshot;
 import ghidra.util.*;
-import ghidra.util.database.UndoableTransaction;
 import ghidra.util.exception.DuplicateNameException;
 
 /**
@@ -54,6 +55,7 @@ import ghidra.util.exception.DuplicateNameException;
  */
 public enum ProgramEmulationUtils {
 	;
+	public static final String BLOCK_NAME_STACK = "STACK";
 
 	/**
 	 * Conventional prefix for first snapshot to identify "pure emulation" traces.
@@ -116,18 +118,6 @@ public enum ProgramEmulationUtils {
 		return result;
 	}
 
-	static class Extrema {
-		Address min = null;
-		Address max = null;
-
-		void consider(AddressRange range) {
-			min = min == null ? range.getMinAddress()
-					: ComparatorMath.cmin(min, range.getMinAddress());
-			max = max == null ? range.getMaxAddress()
-					: ComparatorMath.cmax(max, range.getMaxAddress());
-		}
-	}
-
 	/**
 	 * Create regions for each block in a program, without relocation, and map the program in
 	 * 
@@ -149,10 +139,7 @@ public enum ProgramEmulationUtils {
 		Map<AddressSpace, Extrema> extremaBySpace = new HashMap<>();
 		try {
 			for (MemoryBlock block : program.getMemory().getBlocks()) {
-				if (!block.isLoaded()) {
-					continue;
-				}
-				if (block.isOverlay()) {
+				if (!DebuggerStaticMappingUtils.isReal(block)) {
 					continue;
 				}
 				AddressRange range = new AddressRangeImpl(block.getStart(), block.getEnd());
@@ -170,9 +157,8 @@ public enum ProgramEmulationUtils {
 			for (Extrema extrema : extremaBySpace.values()) {
 				DebuggerStaticMappingUtils.addMapping(
 					new DefaultTraceLocation(trace, null, Lifespan.nowOn(snapshot.getKey()),
-						extrema.min),
-					new ProgramLocation(program, extrema.min),
-					extrema.max.subtract(extrema.min), false);
+						extrema.getMin()),
+					new ProgramLocation(program, extrema.getMin()), extrema.getLength(), false);
 			}
 		}
 		catch (TraceOverlappedRegionException | DuplicateNameException
@@ -241,10 +227,10 @@ public enum ProgramEmulationUtils {
 	 * @param program the program whose context to use
 	 * @param tracePc the program counter in the trace's memory map
 	 * @param programPc the program counter in the program's memory map
-	 * @param stack optionally, the region representing the thread's stack
+	 * @param stack optionally, the range for the thread's stack allocation
 	 */
 	public static void initializeRegisters(Trace trace, long snap, TraceThread thread,
-			Program program, Address tracePc, Address programPc, TraceMemoryRegion stack) {
+			Program program, Address tracePc, Address programPc, AddressRange stack) {
 		TraceMemoryManager memory = trace.getMemoryManager();
 		if (thread instanceof TraceObjectThread ot) {
 			TraceObject object = ot.getObject();
@@ -297,28 +283,92 @@ public enum ProgramEmulationUtils {
 		}
 	}
 
+	public static AddressRange allocateStackCustom(Trace trace, long snap, TraceThread thread,
+			Program program) {
+		if (program == null) {
+			return null;
+		}
+		AddressSpace space = trace.getBaseCompilerSpec().getStackBaseSpace();
+		MemoryBlock stackBlock = program.getMemory().getBlock(BLOCK_NAME_STACK);
+		if (stackBlock == null) {
+			return null;
+		}
+		if (space != stackBlock.getStart().getAddressSpace().getPhysicalSpace()) {
+			Msg.showError(ProgramEmulationUtils.class, null, "Invalid STACK block",
+				"The STACK block must be in the stack's base space. Ignoring.");
+			return null;
+		}
+		AddressRange alloc = new AddressRangeImpl(
+			stackBlock.getStart().getPhysicalAddress(),
+			stackBlock.getEnd().getPhysicalAddress());
+		if (stackBlock.isOverlay() || DebuggerStaticMappingUtils.isReal(stackBlock)) {
+			return alloc;
+		}
+		PathPattern patRegion = computePatternRegion(trace);
+		String path = PathUtils.toString(
+			patRegion.applyKeys(stackBlock.getStart() + "-STACK")
+					.getSingletonPath());
+		TraceMemoryManager mm = trace.getMemoryManager();
+		try {
+			return mm.createRegion(path, snap, alloc,
+				TraceMemoryFlag.READ, TraceMemoryFlag.WRITE).getRange();
+		}
+		catch (TraceOverlappedRegionException e) {
+			Msg.showError(ProgramEmulationUtils.class, null, "Stack conflict",
+				("The STACK region %s conflicts with another: %s. " +
+					"You may need to initialize the stack pointer manually.").formatted(
+						alloc, e.getConflicts().iterator().next()));
+			return alloc;
+		}
+		catch (DuplicateNameException e) {
+			Msg.showError(ProgramEmulationUtils.class, null, "Stack conflict",
+				("A region already exists with the same name: %s. " +
+					"You may need to initialize the stack pointer manually.")
+							.formatted(path));
+			return alloc;
+		}
+	}
+
 	/**
 	 * Attempt to allocate a new stack region for the given thread
+	 * 
+	 * <p>
+	 * If successful, this will create a dynamic memory region representing the stack. If the stack
+	 * is specified by an override (STACK block) in the program, and that block overlays the image,
+	 * then no region is created.
 	 * 
 	 * @param trace the trace containing the stack and thread
 	 * @param snap the creation snap for the new region
 	 * @param thread the thread for which the stack is being allocated
+	 * @param program the program being emulated (to check for stack allocation override)
 	 * @param size the desired size of the region
-	 * @return the new region representing the allocated stack
+	 * @return the range allocated for the stack
 	 * 
 	 * @throws EmulatorOutOfMemoryException if the stack cannot be allocated
 	 */
-	public static TraceMemoryRegion allocateStack(Trace trace, long snap, TraceThread thread,
-			long size) {
+	public static AddressRange allocateStack(Trace trace, long snap, TraceThread thread,
+			Program program, long size) {
+		AddressRange custom = allocateStackCustom(trace, snap, thread, program);
+		if (custom != null) {
+			return custom;
+		}
+		// Otherwise, just search for an un-allocated block of the given size.
 		AddressSpace space = trace.getBaseCompilerSpec().getStackBaseSpace();
-		AddressSet except0 = new AddressSet(space.getAddress(0x1000), space.getMaxAddress());
+		Address max = space.getMaxAddress();
+		AddressSet eligible;
+		if (max.getOffsetAsBigInteger().compareTo(BigInteger.valueOf(0x1000)) < 0) {
+			eligible = new AddressSet(space.getMinAddress(), max);
+		}
+		else {
+			eligible = new AddressSet(space.getAddress(0x1000), max);
+		}
 		TraceMemoryManager mm = trace.getMemoryManager();
 		AddressSetView left =
-			new DifferenceAddressSetView(except0, mm.getRegionsAddressSet(snap));
+			new DifferenceAddressSetView(eligible, mm.getRegionsAddressSet(snap));
 		PathPattern patRegion = computePatternRegion(trace);
 		try {
 			for (AddressRange candidate : left) {
-				if (Long.compareUnsigned(candidate.getLength(), size) > 0) {
+				if (Long.compareUnsigned(candidate.getLength(), size) >= 0) {
 					AddressRange alloc = new AddressRangeImpl(candidate.getMinAddress(), size);
 					String threadName = PathUtils.isIndex(thread.getName())
 							? PathUtils.parseIndex(thread.getName())
@@ -327,7 +377,7 @@ public enum ProgramEmulationUtils {
 						patRegion.applyKeys(alloc.getMinAddress() + "-stack " + threadName)
 								.getSingletonPath());
 					return mm.createRegion(path, snap, alloc,
-						TraceMemoryFlag.READ, TraceMemoryFlag.WRITE);
+						TraceMemoryFlag.READ, TraceMemoryFlag.WRITE).getRange();
 				}
 			}
 		}
@@ -353,13 +403,14 @@ public enum ProgramEmulationUtils {
 		boolean success = false;
 		try {
 			trace = new DBTrace(getTraceName(program), program.getCompilerSpec(), consumer);
-			try (UndoableTransaction tid = UndoableTransaction.start(trace, "Emulate")) {
+			try (Transaction tx = trace.openTransaction("Emulate")) {
 				TraceSnapshot initial =
 					trace.getTimeManager().createSnapshot(EMULATION_STARTED_AT + pc);
 				long snap = initial.getKey();
 				loadExecutable(initial, program);
 				doLaunchEmulationThread(trace, snap, program, pc, pc);
 			}
+			trace.clearUndo();
 			success = true;
 			return trace;
 		}
@@ -386,7 +437,15 @@ public enum ProgramEmulationUtils {
 	public static TraceThread doLaunchEmulationThread(Trace trace, long snap, Program program,
 			Address tracePc, Address programPc) {
 		TraceThread thread = spawnThread(trace, snap);
-		TraceMemoryRegion stack = allocateStack(trace, snap, thread, 0x4000);
+		AddressRange stack;
+		try {
+			stack = allocateStack(trace, snap, thread, program, 0x4000);
+		}
+		catch (EmulatorOutOfMemoryException e) {
+			Msg.warn(ProgramEmulationUtils.class,
+				"Cannot allocate a stack. Please initialize manually.");
+			stack = null;
+		}
 		initializeRegisters(trace, snap, thread, program, tracePc, programPc, stack);
 		return thread;
 	}
@@ -397,8 +456,7 @@ public enum ProgramEmulationUtils {
 	 */
 	public static TraceThread launchEmulationThread(Trace trace, long snap, Program program,
 			Address tracePc, Address programPc) {
-		try (UndoableTransaction tid =
-			UndoableTransaction.start(trace, "Emulate new Thread")) {
+		try (Transaction tx = trace.openTransaction("Emulate new Thread")) {
 			TraceThread thread = doLaunchEmulationThread(trace, snap, program, tracePc, programPc);
 			return thread;
 		}

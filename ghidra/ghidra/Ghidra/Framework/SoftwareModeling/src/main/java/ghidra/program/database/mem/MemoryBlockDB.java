@@ -156,6 +156,16 @@ public class MemoryBlockDB implements MemoryBlock {
 	}
 
 	@Override
+	public AddressRange getAddressRange() {
+		try {
+			return new AddressRangeImpl(startAddress, length);
+		}
+		catch (AddressOverflowException e) {
+			throw new RuntimeException(e); // unexpected
+		}
+	}
+
+	@Override
 	public String getName() {
 		String name = record.getString(MemoryMapDBAdapter.NAME_COL);
 		if (name == null) {
@@ -175,9 +185,6 @@ public class MemoryBlockDB implements MemoryBlock {
 			}
 			memMap.checkBlockName(name);
 			try {
-				if (isOverlay()) {
-					memMap.overlayBlockRenamed(startAddress.getAddressSpace().getName(), name);
-				}
 				record.setString(MemoryMapDBAdapter.NAME_COL, name);
 				adapter.updateBlockRecord(record);
 			}
@@ -344,7 +351,8 @@ public class MemoryBlockDB implements MemoryBlock {
 	}
 
 	@Override
-	public int getBytes(Address addr, byte[] b, int off, int len) throws MemoryAccessException {
+	public int getBytes(Address addr, byte[] b, int off, int len)
+			throws IndexOutOfBoundsException, MemoryAccessException {
 		if (memMap.getLiveMemoryHandler() != null) {
 			return memMap.getBytes(addr, b, off, len);
 		}
@@ -379,7 +387,8 @@ public class MemoryBlockDB implements MemoryBlock {
 	}
 
 	@Override
-	public int putBytes(Address addr, byte[] b, int off, int len) throws MemoryAccessException {
+	public int putBytes(Address addr, byte[] b, int off, int len)
+			throws IndexOutOfBoundsException, MemoryAccessException {
 		if (memMap.getLiveMemoryHandler() != null) {
 			memMap.setBytes(addr, b, off, len);
 			return len;
@@ -460,12 +469,13 @@ public class MemoryBlockDB implements MemoryBlock {
 		return 0;
 	}
 
-	public int getBytes(long offset, byte[] b, int off, int len) throws MemoryAccessException {
+	public int getBytes(long offset, byte[] b, int off, int len)
+			throws IndexOutOfBoundsException, MemoryAccessException {
 		if (off < 0 || off + len > b.length) {
-			throw new ArrayIndexOutOfBoundsException();
+			throw new IndexOutOfBoundsException();
 		}
 		if (offset < 0 || offset >= length) {
-			throw new ArrayIndexOutOfBoundsException();
+			throw new IndexOutOfBoundsException();
 		}
 
 		len = (int) Math.min(len, length - offset);
@@ -512,12 +522,13 @@ public class MemoryBlockDB implements MemoryBlock {
 		}
 	}
 
-	private int putBytes(long offset, byte[] b, int off, int len) throws MemoryAccessException {
+	private int putBytes(long offset, byte[] b, int off, int len)
+			throws IndexOutOfBoundsException, MemoryAccessException {
 		if (off < 0 || off + len > b.length) {
-			throw new ArrayIndexOutOfBoundsException();
+			throw new IndexOutOfBoundsException();
 		}
 		if (offset < 0 || offset >= length) {
-			throw new ArrayIndexOutOfBoundsException();
+			throw new IndexOutOfBoundsException();
 		}
 
 		len = (int) Math.min(len, length - offset);
@@ -736,6 +747,24 @@ public class MemoryBlockDB implements MemoryBlock {
 			}
 		}
 		return false;
+	}
+
+	@Override
+	public String toString() {
+		StringBuilder buf = new StringBuilder();
+		buf.append(getName());
+		buf.append("(");
+		Address start = getStart();
+		buf.append(start.toString());
+		buf.append(" - ");
+		buf.append(getEnd().toString());
+		AddressSpace space = start.getAddressSpace();
+		if (space instanceof OverlayAddressSpace os) {
+			buf.append(", overlays: ");
+			buf.append(os.getOverlayedSpace().getName());
+		}
+		buf.append(")");
+		return buf.toString();
 	}
 
 }

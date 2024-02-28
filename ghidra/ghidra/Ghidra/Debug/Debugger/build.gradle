@@ -23,6 +23,7 @@ apply plugin: 'eclipse'
 eclipse.project.name = 'Debug Debugger'
 
 dependencies {
+	api project(':Debugger-api')
 	api project(':Framework-AsyncComm')
 	api project(':Framework-Debugging')
 	api project(':Framework-TraceModeling')
@@ -31,10 +32,7 @@ dependencies {
 	api project(':Decompiler')
 	api project(':ProposedUtils')
 
-	helpPath project(path: ':Base', configuration: 'helpPath')
-	helpPath project(path: ':Decompiler', configuration: 'helpPath')
-	helpPath project(path: ':ProgramDiff', configuration: 'helpPath')
-
+	testImplementation project(path: ':Generic', configuration: 'testArtifacts')
 	testImplementation project(path: ':Base', configuration: 'testArtifacts')
 	testImplementation project(path: ':Framework-AsyncComm', configuration: 'testArtifacts')
 	testImplementation project(path: ':Framework-Debugging', configuration: 'testArtifacts')

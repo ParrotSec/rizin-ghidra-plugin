@@ -23,7 +23,10 @@ import generic.jar.ResourceFile;
 import ghidra.util.*;
 import ghidra.util.datastruct.LRUMap;
 import ghidra.util.exception.AssertException;
+import ghidra.util.exception.CancelledException;
 import ghidra.util.task.TaskMonitor;
+import util.CollectionUtils;
+import utilities.util.FileUtilities;
 import utilities.util.reflection.ReflectionUtilities;
 import utility.application.ApplicationLayout;
 import utility.module.ModuleUtilities;
@@ -151,6 +154,7 @@ public class Application {
 	/**
 	 * If the Application was previously initialized with logging disabled, this method
 	 * may be used to perform delayed logging initialization.
+	 * 
 	 * @param logFile application log file, if null the default <i>application.log</i> will be stored
 	 * within the user's application settings directory
 	 * @param scriptLogFile scripting log file, if null the default <i>script.log</i> will be stored
@@ -169,10 +173,7 @@ public class Application {
 			logFile = new File(app.layout.getUserSettingsDir(), "application.log");
 		}
 		if (scriptLogFile == null) {
-			// Some clients pass null for the script file, as they do not support scripting.  In
-			// that case, just have the system use the application log as the script log.  This
-			// prevents the logging system from creating an oddly named log file.
-			scriptLogFile = logFile;
+			scriptLogFile = new File(app.layout.getUserSettingsDir(), "script.log");
 		}
 
 		LoggingInitialization.setApplicationLogFile(logFile);
@@ -621,6 +622,39 @@ public class Application {
 	}
 
 	/**
+	 * Returns a list of files in a setting subdirectory that have the given file extension,
+	 * copying files from older versions of Ghidra if the settings dir is not yet established.
+	 * @param dirName the name of the settings subdirectory.
+	 * @param fileExtension the file name suffix
+	 * @return a list of files in a setting sub directory that have the given file extension
+	 */
+	public static List<File> getUserSettingsFiles(String dirName, String fileExtension) {
+		File userSettingsDir = getUserSettingsDirectory();
+		File subSettingsDir = new File(userSettingsDir, dirName);
+		FileFilter filter = f -> f.getName().endsWith(fileExtension);
+
+		if (!subSettingsDir.exists()) {
+			subSettingsDir.mkdir();
+			copyFilesFromPreviousVersion(subSettingsDir, dirName, filter);
+		}
+		File[] files = subSettingsDir.listFiles(filter);
+		return CollectionUtils.asList(files);
+	}
+
+	private static void copyFilesFromPreviousVersion(File subSettingsDir, String dirName,
+			FileFilter filter) {
+		File previousDir = GenericRunInfo.getPreviousApplicationSettingsDir(dirName, filter);
+		if (previousDir != null) {
+			try {
+				FileUtilities.copyDir(previousDir, subSettingsDir, filter, TaskMonitor.DUMMY);
+			}
+			catch (CancelledException | IOException e) {
+				// don't care - just means we couldn't copy old files to new ghidra version
+			}
+		}
+	}
+
+	/**
 	 * Returns the temporary directory specific to the user and the application.
 	 * Directory has name of &lt;username&gt;-&lt;appname&gt;
 	 * This directory may be removed at system reboot or during periodic
@@ -771,7 +805,7 @@ public class Application {
 	 */
 	public static Collection<ResourceFile> getLibraryDirectories() {
 		checkAppInitialized();
-		return ModuleUtilities.getModuleLibDirectories(app.layout.getModules());
+		return ModuleUtilities.getModuleLibDirectories(app.layout.getModules().values());
 	}
 
 	/**

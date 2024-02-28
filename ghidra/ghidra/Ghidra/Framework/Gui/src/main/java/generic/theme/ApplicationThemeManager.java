@@ -73,10 +73,7 @@ public class ApplicationThemeManager extends ThemeManager {
 
 	@Override
 	public void restoreThemeValues() {
-		if (activeLafType != activeTheme.getLookAndFeelType()) {
-			setLookAndFeel(activeTheme.getLookAndFeelType(), activeTheme.useDarkDefaults());
-		}
-		applicationDefaults = getApplicationDefaults();
+		applicationDefaults = loadApplicationDefaults();
 		buildCurrentValues();
 		lookAndFeelManager.resetAll(javaDefaults);
 		notifyThemeChanged(new AllValuesChangedThemeEvent(false));
@@ -145,6 +142,7 @@ public class ApplicationThemeManager extends ThemeManager {
 			Msg.error(this, "Attempted to set unsupported Look and Feel: " + lafType);
 			return;
 		}
+
 		this.activeLafType = lafType;
 		this.useDarkDefaults = useDarkDefaults;
 
@@ -228,8 +226,8 @@ public class ApplicationThemeManager extends ThemeManager {
 		}
 		updateChangedValuesMap(currentValue, newValue);
 		currentValues.addColor(newValue);
-		lookAndFeelManager.colorsChanged();
 		notifyThemeChanged(new ColorChangedThemeEvent(currentValues, newValue));
+		lookAndFeelManager.colorsChanged();
 	}
 
 	@Override
@@ -288,6 +286,11 @@ public class ApplicationThemeManager extends ThemeManager {
 			return true;
 		}
 		return false;
+	}
+
+	@Override
+	public boolean hasThemeValueChanges() {
+		return !changedValuesMap.isEmpty();
 	}
 
 	@Override

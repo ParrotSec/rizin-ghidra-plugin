@@ -27,14 +27,14 @@ import org.junit.Test;
 import generic.Unique;
 import ghidra.app.plugin.core.debug.gui.AbstractGhidraHeadedDebuggerGUITest;
 import ghidra.app.plugin.core.debug.mapping.*;
-import ghidra.app.services.ActionSource;
-import ghidra.app.services.TraceRecorder;
 import ghidra.dbg.error.DebuggerMemoryAccessException;
 import ghidra.dbg.model.*;
 import ghidra.dbg.target.*;
 import ghidra.dbg.target.TargetBreakpointSpec.TargetBreakpointKind;
 import ghidra.dbg.target.TargetEventScope.TargetEventType;
 import ghidra.dbg.target.TargetExecutionStateful.TargetExecutionState;
+import ghidra.debug.api.action.ActionSource;
+import ghidra.debug.api.model.*;
 import ghidra.program.model.address.Address;
 import ghidra.program.model.address.AddressRangeImpl;
 import ghidra.program.model.lang.Language;
@@ -517,7 +517,7 @@ public class ObjectBasedTraceRecorderTest extends AbstractGhidraHeadedDebuggerGU
 
 		TraceObject traceBank = thread.getObject()
 				.querySuccessorsTargetInterface(Lifespan.at(recorder.getSnap()),
-					TargetRegisterBank.class)
+					TargetRegisterBank.class, false)
 				.map(p -> p.getDestination(thread.getObject()))
 				.findAny()
 				.orElseThrow();

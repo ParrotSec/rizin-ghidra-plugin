@@ -21,6 +21,7 @@ import java.util.Set;
 import org.junit.Before;
 import org.junit.Test;
 
+import db.Transaction;
 import generic.Unique;
 import ghidra.app.plugin.core.codebrowser.CodeViewerProvider;
 import ghidra.app.plugin.core.debug.gui.AbstractGhidraHeadedDebuggerGUITest.TestDebuggerTargetTraceMapper;
@@ -32,9 +33,12 @@ import ghidra.app.plugin.core.decompile.DecompilePlugin;
 import ghidra.app.plugin.core.decompile.DecompilerProvider;
 import ghidra.app.plugin.core.progmgr.ProgramManagerPlugin;
 import ghidra.app.services.*;
-import ghidra.app.services.LogicalBreakpoint.State;
 import ghidra.app.util.viewer.listingpanel.ListingPanel;
 import ghidra.dbg.model.TestDebuggerModelBuilder;
+import ghidra.debug.api.action.ActionSource;
+import ghidra.debug.api.breakpoint.LogicalBreakpoint;
+import ghidra.debug.api.breakpoint.LogicalBreakpoint.State;
+import ghidra.debug.api.model.TraceRecorder;
 import ghidra.program.model.address.Address;
 import ghidra.program.model.listing.Program;
 import ghidra.program.util.ProgramLocation;
@@ -42,7 +46,6 @@ import ghidra.trace.model.*;
 import ghidra.trace.model.breakpoint.TraceBreakpointKind;
 import ghidra.util.Msg;
 import ghidra.util.Swing;
-import ghidra.util.database.UndoableTransaction;
 import ghidra.util.task.TaskMonitor;
 import help.screenshot.GhidraScreenShotGenerator;
 
@@ -98,7 +101,7 @@ public class DebuggerBreakpointMarkerPluginScreenShots extends GhidraScreenShotG
 				.getRootFolder()
 				.createFile("WinHelloCPP", program, TaskMonitor.DUMMY);
 
-		try (UndoableTransaction tid = UndoableTransaction.start(trace, "Add Mapping")) {
+		try (Transaction tx = trace.openTransaction("Add Mapping")) {
 			mappingService.addIdentityMapping(trace, program, Lifespan.nowOn(0), true);
 		}
 		waitForValue(() -> mappingService.getOpenMappedLocation(
@@ -148,7 +151,7 @@ public class DebuggerBreakpointMarkerPluginScreenShots extends GhidraScreenShotG
 				.getRootFolder()
 				.createFile("WinHelloCPP", program, TaskMonitor.DUMMY);
 
-		try (UndoableTransaction tid = UndoableTransaction.start(trace, "Add Mapping")) {
+		try (Transaction tx = trace.openTransaction("Add Mapping")) {
 			mappingService.addIdentityMapping(trace, program, Lifespan.nowOn(0), true);
 		}
 		waitForValue(() -> mappingService.getOpenMappedLocation(

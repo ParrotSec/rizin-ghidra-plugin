@@ -17,8 +17,9 @@ package ghidra.trace.model;
 
 import java.util.*;
 
-import javax.swing.ImageIcon;
+import javax.swing.Icon;
 
+import generic.theme.GIcon;
 import ghidra.program.model.address.*;
 import ghidra.program.model.data.*;
 import ghidra.program.model.lang.CompilerSpec;
@@ -48,10 +49,20 @@ import ghidra.trace.model.time.TraceTimeManager;
 import ghidra.trace.util.DefaultTraceChangeType;
 import ghidra.util.LockHold;
 import ghidra.util.UniversalID;
-import resources.ResourceManager;
 
+/**
+ * An indexed record of observations over the course of a target's execution
+ * 
+ * <p>
+ * Conceptually, this is the same as a {@link Program}, but multiplied by a concrete dimension of
+ * time and organized into {@link TraceSnapshot snapshots}. This also includes information about
+ * other objects not ordinarily of concern for static analysis, for example, {@link TraceThread
+ * threads}, {@link TraceModule modules}, and {@link TraceBreakpoint breakpoints}. To view a
+ * specific snapshot and/or manipulate the trace as if it were a program, use
+ * {@link #getProgramView()}.
+ */
 public interface Trace extends DataTypeManagerDomainObject {
-	ImageIcon TRACE_ICON = ResourceManager.loadImage("images/video-x-generic16.png");
+	Icon TRACE_ICON = new GIcon("icon.content.handler.trace");
 
 	/**
 	 * TEMPORARY: An a/b switch while both table- (legacy) and object-mode traces are supported
@@ -218,49 +229,13 @@ public interface Trace extends DataTypeManagerDomainObject {
 			new TraceDataTypeChangeType<>();
 	}
 
-	public static final class TraceFunctionChangeType<U>
-			extends DefaultTraceChangeType<TraceFunctionSymbol, U> {
-		// NOTE: ADDED/DELETED/LIFESPAN_CHANGED are SymbolChangeTypes
-		public static final TraceFunctionChangeType<Void> CHANGED = new TraceFunctionChangeType<>();
-		public static final TraceFunctionChangeType<Integer> CHANGED_PURGE =
-			new TraceFunctionChangeType<>();
-		public static final TraceFunctionChangeType<Boolean> CHANGED_INLINE =
-			new TraceFunctionChangeType<>();
-		public static final TraceFunctionChangeType<Boolean> CHANGED_NORETURN =
-			new TraceFunctionChangeType<>();
-		public static final TraceFunctionChangeType<String> CHANGED_CALL_FIXUP =
-			new TraceFunctionChangeType<>();
-		public static final TraceFunctionChangeType<Void> CHANGED_RETURN =
-			new TraceFunctionChangeType<>();
-		public static final TraceFunctionChangeType<Void> CHANGED_PARAMETERS =
-			new TraceFunctionChangeType<>();
-		public static final TraceFunctionChangeType<TraceFunctionSymbol> CHANGED_THUNK =
-			new TraceFunctionChangeType<>();
-		public static final TraceFunctionChangeType<AddressSetView> CHANGED_BODY =
-			new TraceFunctionChangeType<>();
-		public static final TraceFunctionChangeType<FunctionTag> TAG_APPLIED =
-			new TraceFunctionChangeType<>();
-		public static final TraceFunctionChangeType<FunctionTag> TAG_REMOVED =
-			new TraceFunctionChangeType<>();
-		// TODO: VARIABLE_REFERENCE_ADDED? Or would these be reported by ref manager?
-		// TODO: VARIABLE_REFERENCE_DELETED? Or would these be reported by ref manager?
-	}
-
-	public static final class TraceFunctionTagChangeType<U>
-			extends DefaultTraceChangeType<FunctionTag, U> {
-		public static final TraceFunctionTagChangeType<Void> ADDED =
-			new TraceFunctionTagChangeType<>();
-		public static final TraceFunctionTagChangeType<Void> CHANGED =
-			new TraceFunctionTagChangeType<>();
-		public static final TraceFunctionTagChangeType<Void> DELETED =
-			new TraceFunctionTagChangeType<>();
-	}
-
 	public static final class TraceInstructionChangeType<U>
 			extends DefaultTraceChangeType<TraceInstruction, U> {
 		public static final TraceInstructionChangeType<FlowOverride> FLOW_OVERRIDE_CHANGED =
 			new TraceInstructionChangeType<>();
 		public static final TraceInstructionChangeType<Boolean> FALL_THROUGH_OVERRIDE_CHANGED =
+			new TraceInstructionChangeType<>();
+		public static final TraceInstructionChangeType<Integer> LENGTH_OVERRIDE_CHANGED =
 			new TraceInstructionChangeType<>();
 	}
 
@@ -410,6 +385,10 @@ public interface Trace extends DataTypeManagerDomainObject {
 	Language getBaseLanguage();
 
 	CompilerSpec getBaseCompilerSpec();
+
+	void setEmulatorCacheVersion(long version);
+
+	long getEmulatorCacheVersion();
 
 	AddressFactory getBaseAddressFactory();
 

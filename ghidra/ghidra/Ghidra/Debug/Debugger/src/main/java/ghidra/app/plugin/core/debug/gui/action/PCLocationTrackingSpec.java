@@ -19,10 +19,12 @@ import java.util.concurrent.CompletableFuture;
 
 import javax.swing.Icon;
 
-import ghidra.app.plugin.core.debug.DebuggerCoordinates;
 import ghidra.app.plugin.core.debug.gui.DebuggerResources.TrackLocationAction;
+import ghidra.debug.api.action.*;
+import ghidra.debug.api.tracemgr.DebuggerCoordinates;
 import ghidra.framework.plugintool.PluginTool;
 import ghidra.program.model.address.Address;
+import ghidra.program.util.ProgramLocation;
 import ghidra.trace.model.TraceAddressSnapRange;
 import ghidra.trace.model.stack.TraceStack;
 import ghidra.trace.util.TraceAddressSpace;
@@ -79,6 +81,12 @@ public enum PCLocationTrackingSpec implements LocationTrackingSpec, LocationTrac
 			}
 			return BY_REG.doComputeTraceAddress(tool, coordinates);
 		});
+	}
+
+	@Override
+	public GoToInput getDefaultGoToInput(PluginTool tool, DebuggerCoordinates coordinates,
+			ProgramLocation location) {
+		return BY_REG.getDefaultGoToInput(tool, coordinates, location);
 	}
 
 	// Note it does no good to override affectByRegChange. It must do what we'd avoid anyway.

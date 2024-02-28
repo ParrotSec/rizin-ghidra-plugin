@@ -1,3 +1,9 @@
+rizin-ghidra-plugin (0.7.0-1parrot1) stable; urgency=medium
+
+  * New upstream version 0.7.0
+
+ -- Nong Hoang Tu <dmknght@parrotsec.org>  Wed, 28 Feb 2024 15:53:33 +0700
+
 rizin-ghidra-plugin (0.6.0-1parrot2) lory; urgency=medium
 
   * New update URL via github's api
